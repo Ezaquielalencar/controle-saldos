@@ -222,7 +222,7 @@ $('#lF').onsubmit=async e=>{e.preventDefault();$('#lM').textContent='';$('#lB').
   const {error}=await sb.auth.signInWithPassword({email:toEmail($('#lU').value),password:$('#lP').value});
   $('#lB').disabled=false;if(error)$('#lM').textContent='Usuário ou senha incorretos.';};
 $('#bOut').onclick=()=>sb.auth.signOut();
-sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>session?enter(session.user):leave(),0)});
+let recov=/type=recovery/.test(location.hash);sb.auth.onAuthStateChange((ev,session)=>{if(ev==='PASSWORD_RECOVERY')recov=true;setTimeout(async()=>{if(!session)return leave();await enter(session.user);if(recov&&me){recov=false;$('#pF').reset();$('#pM').textContent='Crie sua nova senha.';$('#dPwd').showModal()}},0)});
 
 async function enter(u){
   if(me?.id===u.id)return;
