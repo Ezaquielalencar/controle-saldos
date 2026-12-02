@@ -1,0 +1,172 @@
+-- =====================================================================
+-- Controle de Solicitações de Saldo  ·  estrutura do banco (Supabase)
+-- Cole tudo no Supabase em: SQL Editor > New query > Run
+-- Pode rodar de novo sem perder dados (cria só o que falta).
+-- =====================================================================
+
+-- 1. Perfis: um por usuário (operador ou supervisor) ---------------------
+create table if not exists public.perfis (
+  id        uuid primary key references auth.users(id) on delete cascade,
+  usuario   text not null unique,
+  nome      text not null,
+  papel     text not null default 'operador' check (papel in ('operador','supervisor')),
+  ativo     boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+
+-- Quando o supervisor cria um usuário no painel do Supabase, o perfil nasce sozinho.
+-- O usuário é a parte do e-mail antes do @ (ex.: joao@saldos.app -> joao).
+create or replace function public.criar_perfil() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.perfis (id, usuario, nome)
+  values (new.id, lower(split_part(new.email,'@',1)), upper(split_part(new.email,'@',1)))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+drop trigger if exists ao_criar_usuario on auth.users;
+create trigger ao_criar_usuario after insert on auth.users
+  for each row execute function public.criar_perfil();
+
+-- Quem está logado é supervisor (e ativo)?
+create or replace function public.eh_supervisor() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfis where id = auth.uid() and papel = 'supervisor' and ativo);
+$$;
+create or replace function public.eh_ativo() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfis where id = auth.uid() and ativo);
+$$;
+
+-- 2. Solicitações ---------------------------------------------------------
+create table if not exists public.solicitacoes (
+  id               uuid primary key default gen_random_uuid(),
+  operador_id      uuid references public.perfis(id),   -- vazio = sem operador
+  nome             text not null,
+  cpf              text not null,
+  convenio         text,
+  produto          text,
+  banco            text,
+  data_solicitacao date not null default current_date,
+  status           text not null default 'Solicitado'
+                   check (status in ('Solicitado','Recebido','Pago','Recusado','Cancelado')),
+  data_retorno     date,
+  valor            numeric(14,2),
+  protocolo        text,
+  obs              text,
+  criado_em        timestamptz not null default now(),
+  atualizado_em    timestamptz not null default now(),
+  atualizado_por   uuid
+);
+create index if not exists solicitacoes_operador on public.solicitacoes(operador_id);
+create index if not exists solicitacoes_data on public.solicitacoes(data_solicitacao);
+
+-- Operador não mexe em status, saldo, retorno nem troca o dono da solicitação.
+create or replace function public.proteger_campos() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.eh_supervisor() then
+    if tg_op = 'INSERT' then
+      new.operador_id := auth.uid();
+      new.status := 'Solicitado'; new.valor := null; new.data_retorno := null;
+    else
+      new.operador_id := old.operador_id; new.status := old.status;
+      new.valor := old.valor; new.data_retorno := old.data_retorno;
+      new.criado_em := old.criado_em;
+    end if;
+  end if;
+  new.atualizado_em := now();
+  new.atualizado_por := auth.uid();
+  return new;
+end $$;
+drop trigger if exists proteger on public.solicitacoes;
+create trigger proteger before insert or update on public.solicitacoes
+  for each row execute function public.proteger_campos();
+
+-- 3. Histórico: toda mudança fica registrada e não pode ser apagada ---------
+create table if not exists public.historico (
+  id              bigint generated always as identity primary key,
+  solicitacao_id  uuid not null,
+  operador_id     uuid,
+  quando          timestamptz not null default now(),
+  quem            uuid,
+  acao            text not null,
+  status          text,
+  valor           numeric(14,2),
+  detalhe         text
+);
+create index if not exists historico_sol on public.historico(solicitacao_id);
+
+create or replace function public.registrar_historico() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare d text := '';
+begin
+  if tg_op = 'INSERT' then
+    insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor)
+    values (new.id, new.operador_id, auth.uid(), 'Criada', new.status, new.valor);
+  elsif tg_op = 'UPDATE' then
+    if new.status is distinct from old.status then d := d || 'Status: ' || old.status || ' → ' || new.status || '. '; end if;
+    if new.valor is distinct from old.valor then d := d || 'Saldo: ' || coalesce(old.valor::text,'—') || ' → ' || coalesce(new.valor::text,'—') || '. '; end if;
+    if new.operador_id is distinct from old.operador_id then d := d || 'Operador alterado. '; end if;
+    if new.obs is distinct from old.obs then d := d || 'Observação alterada. '; end if;
+    if d = '' then d := 'Dados do cliente alterados.'; end if;
+    insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor, detalhe)
+    values (new.id, new.operador_id, auth.uid(), 'Atualizada', new.status, new.valor, trim(d));
+  else
+    insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor, detalhe)
+    values (old.id, old.operador_id, auth.uid(), 'Excluída', old.status, old.valor, old.nome || ' · ' || old.cpf);
+  end if;
+  return null;
+end $$;
+drop trigger if exists historico_trg on public.solicitacoes;
+create trigger historico_trg after insert or update or delete on public.solicitacoes
+  for each row execute function public.registrar_historico();
+
+-- 4. Regras de acesso (RLS) ------------------------------------------------
+alter table public.perfis       enable row level security;
+alter table public.solicitacoes enable row level security;
+alter table public.historico    enable row level security;
+
+drop policy if exists perfis_ler on public.perfis;
+create policy perfis_ler on public.perfis for select to authenticated
+  using (id = auth.uid() or public.eh_supervisor());
+drop policy if exists perfis_editar on public.perfis;
+create policy perfis_editar on public.perfis for update to authenticated
+  using (public.eh_supervisor()) with check (public.eh_supervisor());
+
+drop policy if exists sol_ler on public.solicitacoes;
+create policy sol_ler on public.solicitacoes for select to authenticated
+  using (public.eh_supervisor() or (operador_id = auth.uid() and public.eh_ativo()));
+drop policy if exists sol_criar on public.solicitacoes;
+create policy sol_criar on public.solicitacoes for insert to authenticated
+  with check (public.eh_supervisor() or (operador_id = auth.uid() and public.eh_ativo()));
+drop policy if exists sol_editar on public.solicitacoes;
+create policy sol_editar on public.solicitacoes for update to authenticated
+  using (public.eh_supervisor() or (operador_id = auth.uid() and public.eh_ativo()))
+  with check (public.eh_supervisor() or operador_id = auth.uid());
+drop policy if exists sol_excluir on public.solicitacoes;
+create policy sol_excluir on public.solicitacoes for delete to authenticated
+  using (public.eh_supervisor());
+
+drop policy if exists hist_ler on public.historico;
+create policy hist_ler on public.historico for select to authenticated
+  using (public.eh_supervisor() or (operador_id = auth.uid() and public.eh_ativo()));
+-- Ninguém grava ou apaga histórico direto: só o gatilho acima.
+
+-- Permissões de tabela (as regras acima decidem quais linhas cada um vê).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.solicitacoes to authenticated;
+grant select, update on public.perfis to authenticated;
+grant select on public.historico to authenticated;
+grant execute on function public.eh_supervisor(), public.eh_ativo() to authenticated;
+
+-- Ninguém sem login acessa nada.
+revoke all on public.perfis, public.solicitacoes, public.historico from anon;
+revoke insert, update, delete on public.historico from authenticated;
+revoke insert, delete on public.perfis from authenticated;
+revoke execute on function public.eh_supervisor(), public.eh_ativo() from anon;
+
+-- 5. Atualização ao vivo ---------------------------------------------------
+do $$ begin
+  alter publication supabase_realtime add table public.solicitacoes;
+exception when others then null; end $$;
