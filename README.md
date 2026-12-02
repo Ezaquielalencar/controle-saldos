@@ -1,0 +1,49 @@
+# Controle de Solicitações de Saldo
+
+Sistema para registrar e acompanhar as solicitações de saldo devedor do call center.
+
+- Cada operador entra com **usuário e senha** e vê **só as próprias solicitações**.
+- O supervisor vê **todas**, filtra por operador e por data, e atualiza status e saldo.
+- O operador vê a atualização na hora, sem recarregar a página.
+- Toda criação, mudança e exclusão fica registrada no **histórico**.
+- Importa e exporta planilhas do Excel.
+
+Os dados (inclusive CPFs) ficam no banco Supabase, protegidos por regras de acesso.
+Este repositório tem só o código da página. **Nenhum dado de cliente fica aqui.**
+
+## Arquivos
+
+| Arquivo | O que é |
+|---|---|
+| `index.html` | A página do sistema |
+| `config.js` | Endereço e chave pública do Supabase |
+| `schema.sql` | Estrutura do banco e regras de acesso (rodar uma vez no Supabase) |
+
+## Instalação (uma vez só)
+
+1. **Supabase:** crie um projeto (região São Paulo). Em *SQL Editor > New query*, cole o conteúdo de `schema.sql` e clique em *Run*.
+2. **Login:** em *Authentication > Sign In / Providers*, desligue **Allow new users to sign up** (só o supervisor cria usuários) e, em *Email*, desligue **Confirm email**.
+3. **Chaves:** em *Project Settings > API*, copie a *Project URL* e a chave *anon public* para o `config.js`. Nunca use a chave *service_role*.
+4. **GitHub Pages:** neste repositório, vá em *Settings > Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)` e salve. Em um ou dois minutos o link aparece ali.
+
+## Como criar um usuário (operador ou supervisor)
+
+1. No Supabase, abra *Authentication > Users > Add user > Create new user*.
+2. Em **Email**, escreva o usuário seguido de `@saldos.app` (ex.: `joao@saldos.app`). O operador vai entrar só com `joao`.
+3. Crie uma senha provisória, marque **Auto Confirm User** e clique em *Create user*.
+4. Passe o usuário e a senha para o operador. Ele pode trocar a senha no botão *Trocar senha*.
+5. No sistema, em **Operadores**, ajuste o nome que aparece nos relatórios.
+
+**Tornar alguém supervisor** (no *SQL Editor*):
+
+```sql
+update public.perfis set papel = 'supervisor' where usuario = 'nome_do_usuario';
+```
+
+**Bloquear um operador que saiu:** no sistema, em *Operadores*, clique em *Bloquear*. As solicitações dele continuam guardadas.
+
+## Bom saber
+
+- O plano gratuito do Supabase **pausa o projeto depois de 7 dias sem nenhum acesso**. Os dados não se perdem: basta entrar no painel do Supabase e clicar em *Restore*. Com uso diário isso não acontece.
+- Para ter uma cópia de segurança, use **Exportar Excel** no sistema de tempos em tempos.
+- O alerta vermelho aparece quando uma solicitação está há mais de 5 dias sem retorno.
