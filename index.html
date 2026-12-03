@@ -83,6 +83,15 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .hist{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px;font-size:14px}
 .hist li{margin:4px 0}.hist ol{padding-left:18px;margin:6px 0}
 .opsT td input{min-height:36px;padding:4px 8px}
+.kpis.money{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:10px}.kpis.money .kpi b{font-size:clamp(22px,2.4vw,30px)}
+.kpi.mf{box-shadow:inset 4px 0 #9ed36a}.kpi.bn{box-shadow:inset 4px 0 #7fb8ec}.kpi.tt{background:#00382f}
+.kpi small{display:block;font-size:13px;color:#fff;opacity:.85;margin-top:2px}
+.split{display:block;font-size:12px;color:var(--mut);white-space:nowrap}
+.split .mf{color:light-dark(#2e7d32,#9ed36a);font-weight:600}.split .bn{color:light-dark(#1f5f99,#7fb8ec);font-weight:600}.split .fut{color:light-dark(#c0442f,#ff8d7a)}
+.brk{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.brk table{font-size:14px}.brk th,.brk td{padding:6px 10px}
+.brk .t-MF td:first-child{border-left:4px solid #9ed36a}.brk .t-BN td:first-child{border-left:4px solid #7fb8ec}.brk .t-OU td:first-child{border-left:4px solid #b5b5b5}
+.ret{width:100%;font-size:14px}.ret td,.ret th{padding:6px 8px}
 [hidden]{display:none!important}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -116,6 +125,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <label style="flex:1 1 200px">Buscar nome ou CPF<input id="fQ" placeholder="Ex.: Bertani ou 025.948"></label>
   </div>
   <div class="kpis" id="kpis"></div>
+  <div class="kpis money" id="kpis2"></div>
 </div></header>
 
 <section class="band sup-only"><div class="wrap">
@@ -134,7 +144,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
     </div>
   </div>
-  <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Cliente</th><th>Convênio</th><th>Produto</th><th>Banco</th><th>Operador</th><th>Status</th><th>Saldo</th><th>Retorno</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Cliente</th><th>Convênio</th><th>Produto</th><th>Banco</th><th>Operador</th><th>Status</th><th>Saldo hoje</th><th>Retorno</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
   <div class="empty" id="empty">Carregando solicitações…</div>
 </div></section>
 
@@ -159,6 +169,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <label>Valor do saldo (R$)<input name="valor" class="sup" inputmode="decimal" placeholder="0,00"></label>
     <label>Protocolo<input name="protocolo"></label>
     <label class="full">Observações<textarea name="obs"></textarea></label>
+    <div class="brk" id="brk" hidden></div>
     <div class="hist" id="hist" hidden></div>
   </div>
   <div class="df"><button type="button" id="dDel" class="sm sup-only">Excluir</button><div class="row"><button type="button" id="dC">Cancelar</button><button class="pri" id="dS">Salvar</button></div></div>
@@ -168,12 +179,26 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <dialog id="dImp"><div>
   <div class="dh"><h2>Importar planilha</h2><button type="button" class="sm" id="iX">Fechar</button></div>
   <div class="db">
-    <p class="full note" style="margin:0">Colunas reconhecidas: NOME, CPF, CONVENIO, PRODUTO, BANCO, DATA, STATUS, VALOR, RETORNO, PROTOCOLO, OBS. O que faltar na planilha usa os valores abaixo.</p>
+    <p class="full note" style="margin:0">A planilha de retorno do banco (com a coluna “VP Hoje”) é reconhecida sozinha. Para pedidos, as colunas reconhecidas são: NOME, CPF, CONVENIO, PRODUTO, BANCO, DATA, STATUS, VALOR, RETORNO, PROTOCOLO, OBS. O que faltar na planilha usa os valores abaixo.</p>
     <label class="sup-only">Operador<select id="iOp"></select></label>
     <label>Data padrão<input type="date" id="iDt"></label>
     <p class="full" id="iInfo" style="margin:0"></p>
   </div>
   <div class="df"><span></span><button class="pri" id="iGo" type="button">Importar</button></div>
+</div></dialog>
+
+<dialog id="dRet" style="width:min(980px,96vw)"><div>
+  <div class="dh"><h2>Retorno de saldo</h2><button type="button" class="sm" id="rX">Fechar</button></div>
+  <div class="db">
+    <p class="full" id="rInfo" style="margin:0"></p>
+    <label>Data do retorno (saldo “hoje”)<input type="date" id="rDt"></label>
+    <label>Vencimento à frente<input type="date" id="rVc"></label>
+    <label>Status depois de importar<select id="rSt"><option>Recebido</option><option>Pago</option><option>Solicitado</option></select></label>
+    <label>Operador das solicitações novas<select id="rOp"></select></label>
+    <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="rNew" checked style="min-height:auto;width:20px;height:20px">Criar solicitação para os CPFs que não estão no sistema</label>
+    <div class="full scroll" style="max-height:46vh;overflow:auto"><table class="ret" id="rTb"></table></div>
+  </div>
+  <div class="df"><div class="msg err" id="rMsg"></div><button class="pri" id="rGo" type="button">Aplicar retorno</button></div>
 </div></dialog>
 
 <dialog id="dPwd"><form id="pF">
@@ -188,6 +213,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script src="config.js"></script>
+<script src="saldos-lib.js"></script>
 <script>
 (()=>{
 const ST=['Solicitado','Recebido','Pago','Recusado','Cancelado'];
@@ -206,6 +232,7 @@ const cpfFmt=v=>{const d=String(v??'').replace(/\D/g,'');return d.length===11?d.
 const parseVal=v=>{if(typeof v==='number')return v;const s=String(v??'').replace(/[R$\s]/g,'');if(!s)return null;const n=Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:null};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3500)};
 const NONE='_none';
+const Lib=window.SaldosLib;
 const cfg=window.CONFIG||{};
 if(!window.supabase||!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('COLE')){$('#lM').textContent='Sistema ainda não configurado: preencha o arquivo config.js com os dados do Supabase.';$('#lB').disabled=true;return}
 const sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
@@ -279,12 +306,15 @@ function render(){
   const f=filtered();
   const cnt=s=>f.filter(r=>r.status===s).length;
   const late=f.filter(r=>r.status==='Solicitado'&&days(r.data_solicitacao)>5).length;
-  const tot=f.reduce((a,r)=>a+(num(r.valor)||0),0);
+  const T=Lib.somar(f),M=v=>esc(money(v)||'R$ 0,00');
   $('#kpis').innerHTML=`<div class="kpi"><b>${f.length}</b><span>Solicitações no filtro</span></div>
    <div class="kpi"><b>${cnt('Solicitado')}</b><span>Aguardando retorno</span></div>
    <div class="kpi${late?' warn':''}"><b>${late}</b><span>Aguardando há mais de 5 dias</span></div>
-   <div class="kpi"><b>${cnt('Recebido')+cnt('Pago')}</b><span>Saldos recebidos ou pagos</span></div>
-   <div class="kpi"><b>${esc(money(tot)||'R$ 0,00')}</b><span>Soma dos saldos</span></div>`;
+   <div class="kpi"><b>${cnt('Recebido')+cnt('Pago')}</b><span>Saldos recebidos ou pagos</span></div>`;
+  $('#kpis2').innerHTML=`<div class="kpi mf"><b>${M(T.MF.hoje)}</b><span>M FÁCIL · saldo hoje</span><small>No vencimento: ${M(T.MF.futuro)}</small></div>
+   <div class="kpi bn"><b>${M(T.BN.hoje)}</b><span>BENEFÍCIO · saldo hoje</span><small>No vencimento: ${M(T.BN.futuro)}</small></div>
+   ${T.OU.hoje||T.OU.futuro?`<div class="kpi"><b>${M(T.OU.hoje)}</b><span>Outros cartões · saldo hoje</span><small>No vencimento: ${M(T.OU.futuro)}</small></div>`:''}
+   <div class="kpi tt"><b>${M(T.hoje)}</b><span>TOTAL · saldo hoje</span><small>No vencimento: ${M(T.futuro)}</small></div>`;
   if(sup){
     const by={};perfis.filter(p=>p.papel==='operador'&&p.ativo).forEach(p=>by[p.id]={n:0,v:0,s:{}});
     f.forEach(r=>{const o=by[opKey(r)]=by[opKey(r)]||{n:0,v:0,s:{}};o.n++;o.s[r.status]=(o.s[r.status]||0)+1;o.v+=num(r.valor)||0});
@@ -302,10 +332,16 @@ function render(){
     <td><strong>${esc(r.nome)}</strong><span class="sub" style="display:block">${esc(r.cpf)}</span></td>
     <td>${esc(r.convenio)}</td><td>${esc(r.produto)}</td><td>${esc(r.banco)}</td><td>${esc(opName(r.operador_id))}</td>
     <td><span class="tag s-${ST.includes(r.status)?r.status:'Cancelado'}">${esc(r.status)}</span></td>
-    <td class="num">${esc(money(r.valor))}</td><td class="nw">${esc(br(r.data_retorno))}</td>
+    <td class="num">${esc(money(r.valor))}${splitHtml(r)}</td><td class="nw">${esc(br(r.data_retorno))}${r.data_projecao?`<span class="split fut">Venc. ${esc(br(r.data_projecao))}</span>`:''}</td>
     <td><button class="sm" data-ed="${esc(r.id)}" type="button">${sup?'Atualizar':'Abrir'}</button></td></tr>`}).join('');
   $('#empty').style.display=f.length?'none':'block';
   if(!f.length&&loaded)$('#empty').textContent=rows.length?'Nenhuma solicitação com esses filtros.':'Nenhuma solicitação ainda. Use “Nova solicitação” ou importe uma planilha.';
+}
+function splitHtml(r){
+  if(r.mf_hoje==null&&r.bn_hoje==null&&r.ou_hoje==null)return'';
+  const p=[];if(+r.mf_hoje)p.push(`<span class="mf">MF ${esc(money(r.mf_hoje))}</span>`);if(+r.bn_hoje)p.push(`<span class="bn">BN ${esc(money(r.bn_hoje))}</span>`);if(+r.ou_hoje)p.push(`Outros ${esc(money(r.ou_hoje))}`);
+  const fut=(+r.mf_futuro||0)+(+r.bn_futuro||0)+(+r.ou_futuro||0);
+  return (p.length?`<span class="split">${p.join(' · ')}</span>`:'')+`<span class="split fut">Venc.: ${esc(money(fut))}</span>`;
 }
 $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-op]');if(!b)return;const s=$('#fOp');s.value=s.value===b.dataset.op?'':b.dataset.op;render();$('#tt').scrollIntoView({behavior:'smooth'})});
 $('#tb').addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(b)openForm(rows.find(r=>r.id===b.dataset.ed))});
@@ -323,6 +359,14 @@ async function openForm(r){
   const v=r||{data_solicitacao:today(),status:'Solicitado'};
   for(const k of FIELDS)if(v[k]!=null&&F[k])F[k].value=v[k];
   F.valor.value=num(v.valor)!=null?num(v.valor).toLocaleString('pt-BR',{minimumFractionDigits:2}):'';
+  const bk=$('#brk');bk.hidden=!(r&&(r.mf_hoje!=null||r.bn_hoje!=null||r.ou_hoje!=null));
+  if(!bk.hidden){const C=Array.isArray(r.contratos)?r.contratos:[];
+    bk.innerHTML=`<div class="scroll"><table><thead><tr><th>Produto</th><th style="text-align:right">Saldo hoje</th><th style="text-align:right">No vencimento${r.data_projecao?' ('+esc(br(r.data_projecao))+')':''}</th><th style="text-align:right">Contratos</th></tr></thead><tbody>
+      ${Lib.CAT_KEYS.filter(c=>c!=='OU'||+r.ou_hoje||+r.ou_futuro).map(c=>{const k=c.toLowerCase();return `<tr class="t-${c}"><td><strong>${Lib.CATS[c].nome}</strong></td><td class="num">${esc(money(r[k+'_hoje']||0))}</td><td class="num">${esc(money(r[k+'_futuro']||0))}</td><td class="num">${C.filter(x=>x.cat===c).length}</td></tr>`}).join('')}
+      <tr><td><strong>TOTAL</strong></td><td class="num"><strong>${esc(money((+r.mf_hoje||0)+(+r.bn_hoje||0)+(+r.ou_hoje||0)))}</strong></td><td class="num"><strong>${esc(money((+r.mf_futuro||0)+(+r.bn_futuro||0)+(+r.ou_futuro||0)))}</strong></td><td class="num">${C.length}</td></tr></tbody></table></div>
+      ${C.length?`<details style="padding:6px 10px"><summary class="note">Ver contratos (${C.length})</summary><div class="scroll"><table><thead><tr><th>Produto</th><th>Contrato</th><th>Produto no banco</th><th>Atraso</th><th style="text-align:right">Hoje</th><th style="text-align:right">Vencimento</th></tr></thead><tbody>
+        ${C.map(x=>`<tr class="t-${esc(x.cat)}"><td>${esc((Lib.CATS[x.cat]||Lib.CATS.OU).nome)}</td><td class="nw">${esc(x.contrato)}</td><td>${esc(x.produto)}</td><td class="num">${x.atraso!=null?esc(x.atraso)+' d':''}</td><td class="num">${esc(money(x.hoje))}</td><td class="num">${esc(money(x.futuro))}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+      ${r.retorno_arquivo?`<p class="note" style="margin:6px 10px">Retorno: ${esc(r.retorno_arquivo)}</p>`:''}`}
   const h=$('#hist');h.hidden=true;$('#dlg').showModal();
   if(r){const {data}=await sb.from('historico').select('*').eq('solicitacao_id',r.id).order('quando');
     if(data?.length&&editRow===r){h.hidden=false;h.innerHTML='<strong>Histórico</strong><ol>'+data.map(x=>`<li>${esc(brDT(x.quando))} · ${esc(x.acao)}${x.quem?' por '+esc(x.quem===me.id?'você':opName(x.quem)):''}${x.detalhe?': '+esc(x.detalhe):''}</li>`).join('')+'</ol>'}}
@@ -355,14 +399,31 @@ $('#pF').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updat
   if(error){$('#pM').textContent='Não foi possível trocar: '+error.message;return}$('#dPwd').close();toast('Senha alterada')};
 
 /* Exportar */
-const COLS=[['DATA SOLICITAÇÃO',r=>br(r.data_solicitacao)],['NOME',r=>r.nome],['CPF',r=>r.cpf],['CONVENIO',r=>r.convenio],['PRODUTO',r=>r.produto],['BANCO',r=>r.banco],['OPERADOR',r=>opName(r.operador_id)],['STATUS',r=>r.status],['VALOR SALDO',r=>num(r.valor)??''],['DATA RETORNO',r=>br(r.data_retorno)],['PROTOCOLO',r=>r.protocolo||''],['OBS',r=>r.obs||'']];
+const COLS=[['DATA SOLICITAÇÃO',r=>br(r.data_solicitacao)],['NOME',r=>r.nome],['CPF',r=>r.cpf],['CONVENIO',r=>r.convenio],['PRODUTO',r=>r.produto],['BANCO',r=>r.banco],['OPERADOR',r=>opName(r.operador_id)],['STATUS',r=>r.status],['VALOR SALDO',r=>num(r.valor)??''],
+  ['M FACIL HOJE',r=>num(r.mf_hoje)??''],['M FACIL VENCIMENTO',r=>num(r.mf_futuro)??''],['BENEFICIO HOJE',r=>num(r.bn_hoje)??''],['BENEFICIO VENCIMENTO',r=>num(r.bn_futuro)??''],['OUTROS HOJE',r=>num(r.ou_hoje)??''],['OUTROS VENCIMENTO',r=>num(r.ou_futuro)??''],
+  ['DATA RETORNO',r=>br(r.data_retorno)],['DATA VENCIMENTO',r=>br(r.data_projecao)],['PROTOCOLO',r=>r.protocolo||''],['OBS',r=>r.obs||'']];
 const aoa=()=>[COLS.map(c=>c[0]),...filtered().map(r=>COLS.map(c=>c[1](r)??''))];
 $('#bCopy').onclick=async()=>{const csv=aoa().map(l=>l.map(v=>{const s=typeof v==='number'?String(v).replace('.',','):String(v);return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\n');
   try{await navigator.clipboard.writeText(csv);toast('CSV copiado. Cole no Excel.')}catch(e){toast('Não foi possível copiar.')}};
-$('#bExp').onclick=()=>{
-  if(!window.XLSX){toast('Carregando o leitor de Excel, tente de novo em instantes.');return}
-  const ws=XLSX.utils.aoa_to_sheet(aoa());ws['!cols']=COLS.map((c,i)=>({wch:[12,34,16,14,18,12,16,12,14,12,14,30][i]}));
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Solicitações');XLSX.writeFile(wb,'solicitacoes-saldo-'+today()+'.xlsx');
+const loadJs=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+function filtroTxt(){
+  const de=$('#fDe').value,ate=$('#fAte').value,p=[];
+  p.push('Período: '+(de||ate?(de?br(de):'início')+' até '+(ate?br(ate):'hoje'):'todas as datas'));
+  if(sup&&$('#fOp').value)p.push('Operador: '+$('#fOp').selectedOptions[0].text);
+  if($('#fSt').value)p.push('Status: '+$('#fSt').value);if($('#fBc').value)p.push('Banco: '+$('#fBc').value);
+  if($('#fQ').value.trim())p.push('Busca: '+$('#fQ').value.trim());
+  p.push('Gerado em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' por '+me.nome);return p.join('   ·   ');
+}
+$('#bExp').onclick=async()=>{
+  const b=$('#bExp');b.disabled=true;const t=b.textContent;b.textContent='Gerando…';
+  try{
+    if(!window.ExcelJS)await loadJs('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+    const wb=await Lib.montarExcel(ExcelJS,filtered(),{filtro:filtroTxt(),operador:opName});
+    const buf=await wb.xlsx.writeBuffer();
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download='saldos-'+today()+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  }catch(e){console.error(e);toast('Não foi possível gerar o Excel.')}
+  b.disabled=false;b.textContent=t;
 };
 
 /* Importar */
@@ -371,7 +432,11 @@ const toIso=v=>{if(v instanceof Date&&!isNaN(v))return iso(v);const s=String(v??
 $('#bImp').onclick=()=>{if(!window.XLSX){toast('Carregando o leitor de Excel, tente de novo em instantes.');return}$('#file').value='';$('#file').click()};
 $('#file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:true});
+  try{const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
+    if(Lib.ehRetorno(XLSX,wb))return abrirRetorno(Lib.lerRetorno(XLSX,wb,f.name));
+    const sn=wb.SheetNames.find(n=>norm(n)==='SOLICITACOES')||wb.SheetNames[0],sh=wb.Sheets[sn];
+    const aoaR=XLSX.utils.sheet_to_json(sh,{header:1,defval:'',raw:true});let hr=aoaR.slice(0,6).findIndex(l=>l.map(norm).includes('NOME')&&l.map(norm).includes('CPF'));if(hr<0)hr=0;
+    const raw=XLSX.utils.sheet_to_json(sh,{defval:'',raw:true,range:hr});
     pending=raw.map(o=>{const r={};for(const[k,v]of Object.entries(o)){const key=MAP[norm(k)];if(key&&v!=='')r[key]=v}return r}).filter(r=>r.nome&&r.cpf);
     $('#iInfo').textContent=pending.length?`${pending.length} linha(s) prontas para importar de “${f.name}”.`:'Nenhuma linha com NOME e CPF foi encontrada.';
     $('#iDt').value=today();if(sup)$('#iOp').innerHTML=optHtml([[NONE,'Sem operador'],...operadores().map(p=>[p.id,p.nome])],$('#fOp').value||NONE);
@@ -379,6 +444,48 @@ $('#file').onchange=async e=>{
   }catch(err){toast('Não consegui ler esse arquivo.')}
 };
 $('#iX').onclick=()=>$('#dImp').close();
+
+/* Retorno de saldo (planilha que volta do banco) */
+let ret=null;
+const sameCpf=c=>{const d=Lib.digits(c).padStart(11,'0');return rows.filter(r=>Lib.digits(r.cpf).padStart(11,'0')===d)
+  .sort((a,b)=>(a.status==='Solicitado'?0:1)-(b.status==='Solicitado'?0:1)||(b.data_solicitacao||'').localeCompare(a.data_solicitacao||''))[0]||null};
+function abrirRetorno(r){
+  if(!sup){toast('Só o supervisor importa o retorno de saldo.');return}
+  ret=r;r.clientes.forEach(c=>c.alvo=sameCpf(c.cpf));
+  $('#rDt').value=r.gerado||today();$('#rVc').value=r.vencimento||'';$('#rMsg').textContent='';$('#rGo').disabled=false;
+  $('#rOp').innerHTML=optHtml([[NONE,'Sem operador'],...operadores().map(p=>[p.id,p.nome])],NONE);
+  pintarRetorno();$('#dRet').showModal();
+}
+function pintarRetorno(){
+  const novos=$('#rNew').checked,M=v=>esc(money(v)||'R$ 0,00');
+  const lista=ret.clientes.filter(c=>c.alvo||novos),T=Lib.somar(lista);
+  const nA=ret.clientes.filter(c=>c.alvo).length,nN=ret.clientes.length-nA;
+  $('#rInfo').innerHTML=`<strong>${esc(ret.arquivo)}</strong> · ${ret.clientes.length} CPF(s): <strong>${nA}</strong> já estão no sistema e serão atualizados; <strong>${nN}</strong> não estão${novos?' e serão criados':' e serão ignorados'}.`;
+  $('#rTb').innerHTML=`<thead><tr><th>Cliente</th><th>No sistema</th><th style="text-align:right">M Fácil hoje</th><th style="text-align:right">Benefício hoje</th><th style="text-align:right">Outros hoje</th><th style="text-align:right">Total hoje</th><th style="text-align:right">Total no vencimento</th></tr></thead><tbody>
+    ${ret.clientes.map(c=>`<tr${!c.alvo&&!novos?' style="opacity:.45"':''}><td><strong>${esc(c.nome)}</strong><span class="sub" style="display:block">${esc(c.cpf)}${c.situacao&&c.situacao!=='ATIVO'?' · '+esc(c.situacao):''}</span></td>
+      <td>${c.alvo?`Atualiza (${esc(br(c.alvo.data_solicitacao))} · ${esc(c.alvo.status)})`:(novos?'<strong>Nova</strong>':'Ignorado')}</td>
+      <td class="num">${M(c.mf_hoje)}</td><td class="num">${M(c.bn_hoje)}</td><td class="num">${M(c.ou_hoje)}</td><td class="num"><strong>${M(c.total_hoje)}</strong></td><td class="num">${M(c.total_futuro)}</td></tr>`).join('')}
+    <tr><td colspan="2"><strong>TOTAL (${lista.length})</strong></td><td class="num"><strong>${M(T.MF.hoje)}</strong></td><td class="num"><strong>${M(T.BN.hoje)}</strong></td><td class="num"><strong>${M(T.OU.hoje)}</strong></td><td class="num"><strong>${M(T.hoje)}</strong></td><td class="num"><strong>${M(T.futuro)}</strong></td></tr></tbody>`;
+}
+$('#rNew').onchange=pintarRetorno;
+$('#rX').onclick=()=>$('#dRet').close();
+$('#rGo').onclick=async()=>{
+  const b=$('#rGo');b.disabled=true;$('#rMsg').textContent='';
+  const dt=$('#rDt').value||today(),vc=$('#rVc').value||null,st=$('#rSt').value,op=$('#rOp').value===NONE?null:$('#rOp').value,novos=$('#rNew').checked;
+  let ok=0,cri=0;const todo=ret.clientes.filter(c=>c.alvo||novos);
+  for(const c of todo){
+    const d={mf_hoje:c.mf_hoje,mf_futuro:c.mf_futuro,bn_hoje:c.bn_hoje,bn_futuro:c.bn_futuro,ou_hoje:c.ou_hoje,ou_futuro:c.ou_futuro,
+      valor:c.total_hoje,data_projecao:vc,retorno_arquivo:ret.arquivo,contratos:c.contratos,status:st,data_retorno:st==='Solicitado'?null:dt};
+    const semSaldo=!c.contratos.length&&c.situacao?c.situacao:'';
+    let q;
+    if(c.alvo){if(semSaldo&&!String(c.alvo.obs||'').includes(semSaldo))d.obs=[c.alvo.obs,semSaldo].filter(Boolean).join(' · ');q=sb.from('solicitacoes').update(d).eq('id',c.alvo.id)}
+    else{Object.assign(d,{nome:c.nome,cpf:c.cpf,convenio:c.convenio,banco:'MASTER',produto:c.categorias.map(k=>Lib.CATS[k].nome).join(' + ')||null,data_solicitacao:dt,operador_id:op,obs:semSaldo||null});q=sb.from('solicitacoes').insert(d)}
+    const {error}=await q;
+    if(error){$('#rMsg').textContent=(/column|coluna|schema cache/i.test(error.message)?'O banco ainda não tem as colunas novas. Rode o arquivo schema.sql no Supabase (SQL Editor) e tente de novo. ':'')+`Parou em ${ok} de ${todo.length}: ${error.message}`;b.disabled=false;load();return}
+    ok++;if(!c.alvo)cri++;$('#rMsg').textContent=`Aplicando… ${ok} de ${todo.length}`;
+  }
+  $('#dRet').close();toast(`Retorno aplicado: ${ok-cri} atualizada(s), ${cri} criada(s)`);b.disabled=false;load();
+};
 $('#iGo').onclick=async()=>{
   const b=$('#iGo');b.disabled=true;
   const opId=sup?($('#iOp').value===NONE?null:$('#iOp').value):me.id;

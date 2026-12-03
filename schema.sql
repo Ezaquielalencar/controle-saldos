@@ -58,6 +58,18 @@ create table if not exists public.solicitacoes (
   atualizado_em    timestamptz not null default now(),
   atualizado_por   uuid
 );
+-- Saldos separados por produto (vêm do retorno do banco):
+--   mf = M FÁCIL · bn = BENEFÍCIO (Credcesta) · ou = outros cartões
+--   _hoje = saldo na data do retorno · _futuro = saldo no vencimento à frente (data_projecao)
+alter table public.solicitacoes add column if not exists mf_hoje         numeric(14,2);
+alter table public.solicitacoes add column if not exists mf_futuro       numeric(14,2);
+alter table public.solicitacoes add column if not exists bn_hoje         numeric(14,2);
+alter table public.solicitacoes add column if not exists bn_futuro       numeric(14,2);
+alter table public.solicitacoes add column if not exists ou_hoje         numeric(14,2);
+alter table public.solicitacoes add column if not exists ou_futuro       numeric(14,2);
+alter table public.solicitacoes add column if not exists data_projecao   date;
+alter table public.solicitacoes add column if not exists retorno_arquivo text;
+alter table public.solicitacoes add column if not exists contratos       jsonb;
 create index if not exists solicitacoes_operador on public.solicitacoes(operador_id);
 create index if not exists solicitacoes_data on public.solicitacoes(data_solicitacao);
 
@@ -69,10 +81,16 @@ begin
     if tg_op = 'INSERT' then
       new.operador_id := auth.uid();
       new.status := 'Solicitado'; new.valor := null; new.data_retorno := null;
+      new.mf_hoje := null; new.mf_futuro := null; new.bn_hoje := null; new.bn_futuro := null;
+      new.ou_hoje := null; new.ou_futuro := null; new.data_projecao := null;
+      new.retorno_arquivo := null; new.contratos := null;
     else
       new.operador_id := old.operador_id; new.status := old.status;
       new.valor := old.valor; new.data_retorno := old.data_retorno;
       new.criado_em := old.criado_em;
+      new.mf_hoje := old.mf_hoje; new.mf_futuro := old.mf_futuro; new.bn_hoje := old.bn_hoje; new.bn_futuro := old.bn_futuro;
+      new.ou_hoje := old.ou_hoje; new.ou_futuro := old.ou_futuro; new.data_projecao := old.data_projecao;
+      new.retorno_arquivo := old.retorno_arquivo; new.contratos := old.contratos;
     end if;
   end if;
   new.atualizado_em := now();
@@ -109,6 +127,7 @@ begin
     if new.valor is distinct from old.valor then d := d || 'Saldo: ' || coalesce(old.valor::text,'—') || ' → ' || coalesce(new.valor::text,'—') || '. '; end if;
     if new.operador_id is distinct from old.operador_id then d := d || 'Operador alterado. '; end if;
     if new.obs is distinct from old.obs then d := d || 'Observação alterada. '; end if;
+    if new.retorno_arquivo is distinct from old.retorno_arquivo and new.retorno_arquivo is not null then d := d || 'Retorno importado: ' || new.retorno_arquivo || '. '; end if;
     if d = '' then d := 'Dados do cliente alterados.'; end if;
     insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor, detalhe)
     values (new.id, new.operador_id, auth.uid(), 'Atualizada', new.status, new.valor, trim(d));

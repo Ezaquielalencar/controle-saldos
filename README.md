@@ -17,6 +17,7 @@ Este repositório tem só o código da página. **Nenhum dado de cliente fica aq
 |---|---|
 | `index.html` | A página do sistema |
 | `config.js` | Endereço e chave pública do Supabase |
+| `saldos-lib.js` | Leitura do retorno do banco e montagem do Excel |
 | `schema.sql` | Estrutura do banco e regras de acesso (rodar uma vez no Supabase) |
 
 ## Instalação (uma vez só)
@@ -41,6 +42,20 @@ update public.perfis set papel = 'supervisor' where usuario = 'nome_do_usuario';
 ```
 
 **Bloquear um operador que saiu:** no sistema, em *Operadores*, clique em *Bloquear*. As solicitações dele continuam guardadas.
+
+## Retorno de saldo (planilha que volta do banco)
+
+Em **Importar Excel/CSV**, escolha a planilha de retorno (a que tem a coluna **VP Hoje**, ex.: `resultado_SLMK_...xlsx`).
+O sistema reconhece sozinho e mostra uma prévia antes de gravar:
+
+- Separa os saldos por produto: **M FÁCIL** (MFACIL), **BENEFÍCIO** (CREDCESTA) e **OUTROS CARTÕES** (ex.: CD_LOGO).
+- **Saldo hoje** = coluna *VP Hoje* (data em que o retorno foi gerado). **Saldo no vencimento** = coluna *VP dd/mm/aaaa* (data à frente).
+- Acha a solicitação pelo **CPF** e atualiza. CPF que não está no sistema vira solicitação nova (dá para desmarcar).
+- Só o supervisor aplica o retorno.
+
+**Exportar Excel** gera 3 abas: **Resumo** (saldo por produto e por dia de retorno, hoje × vencimento), **Solicitações** (uma linha por cliente, com M Fácil, Benefício e Total separados) e **Contratos** (uma linha por contrato).
+
+> Atualização de 03/12/2026: rode o `schema.sql` de novo no Supabase (*SQL Editor > New query > Run*). Ele só acrescenta as colunas novas, não apaga nada.
 
 ## Bom saber
 
