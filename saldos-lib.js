@@ -306,16 +306,16 @@ async function montarExcel(ExcelJS, lista, ctx) {
   // ====================== Aba 2: SOLICITAÇÕES ======================
   // Colunas: 1 FILIAL · 2 DATA · 3 NOME · 4 CPF · 5 CONVÊNIO · 6 PRODUTO · 7 BANCO · 8 OPERADOR · 9 STATUS
   //          10-11 M FÁCIL · 12-13 BENEFÍCIO · 14-15 OUTROS · 16-17 TOTAL · 18 RETORNO · 19 VENC. · 20 PROTOCOLO · 21 ARQUIVO · 22 OBS
-  const NC = 22;
+  const NC = 24;
   const S = wb.addWorksheet('Solicitações', { views: [{ state: 'frozen', xSplit: 4, ySplit: 2 }], properties: { tabColor: { argb: CATS.BN.head } } });
   const grupos = [
     ['DADOS DA SOLICITAÇÃO', 9, VERDE], ['M FÁCIL', 2, CATS.MF.head], ['BENEFÍCIO', 2, CATS.BN.head], ['OUTROS CARTÕES', 2, CATS.OU.head],
-    ['TOTAL', 2, VERDE], ['RETORNO', 5, CORAL_H]
+    ['TOTAL', 2, VERDE], ['RETORNO', 5, CORAL_H], ['MATRÍCULA E CONTRATOS', 2, VERDE]
   ];
   const sub = ['FILIAL', 'DATA SOLICITAÇÃO', 'NOME', 'CPF', 'CONVÊNIO', 'PRODUTO', 'BANCO', 'OPERADOR', 'STATUS',
     'SALDO HOJE', 'SALDO NO VENCIMENTO', 'SALDO HOJE', 'SALDO NO VENCIMENTO', 'SALDO HOJE', 'SALDO NO VENCIMENTO', 'SALDO HOJE', 'SALDO NO VENCIMENTO',
-    'DATA RETORNO', 'VENCIMENTO (À FRENTE)', 'PROTOCOLO', 'ARQUIVO DO RETORNO', 'OBS'];
-  S.columns = [16, 13, 34, 16, 22, 18, 11, 16, 12, 15, 17, 15, 17, 15, 17, 16, 18, 13, 15, 14, 28, 34].map(w => ({ width: w }));
+    'DATA RETORNO', 'VENCIMENTO (À FRENTE)', 'PROTOCOLO', 'ARQUIVO DO RETORNO', 'OBS', 'MATRÍCULA(S)', 'Nº DOS CONTRATOS'];
+  S.columns = [16, 13, 34, 16, 22, 18, 11, 16, 12, 15, 17, 15, 17, 15, 17, 16, 18, 13, 15, 14, 28, 34, 24, 60].map(w => ({ width: w }));
   let c0 = 1;
   for (const [t, n, bg] of grupos) {
     if (n > 1) S.mergeCells(1, c0, 1, c0 + n - 1);
@@ -330,7 +330,10 @@ async function montarExcel(ExcelJS, lista, ctx) {
     const x = S.getRow(sr);
     x.values = [r.filial || '', asDate(r.data_solicitacao), r.nome, r.cpf, r.convenio || '', r.produto || '', r.banco || '', opName(r.operador_id), r.status,
       num0(r.mf_hoje), num0(r.mf_futuro), num0(r.bn_hoje), num0(r.bn_futuro), num0(r.ou_hoje), num0(r.ou_futuro),
-      null, null, asDate(r.data_retorno), asDate(r.data_projecao), r.protocolo || '', r.retorno_arquivo || '', r.obs || ''];
+      null, null, asDate(r.data_retorno), asDate(r.data_projecao), r.protocolo || '', r.retorno_arquivo || '', r.obs || '',
+      porMatricula(r.contratos).map(m => m.matricula).filter(Boolean).join('\n'),
+      (Array.isArray(r.contratos) ? r.contratos : []).map(c => c.contrato + ' (' + (CATS[c.cat] || CATS.OU).nome + ')').join('\n')];
+    x.getCell(23).alignment = { wrapText: true, vertical: 'top' }; x.getCell(24).alignment = { wrapText: true, vertical: 'top' };
     const temQuebra = r.mf_hoje != null || r.bn_hoje != null || r.ou_hoje != null;
     x.getCell(16).value = temQuebra ? { formula: `J${sr}+L${sr}+N${sr}`, result: r2((+r.mf_hoje || 0) + (+r.bn_hoje || 0) + (+r.ou_hoje || 0)) } : (r.valor != null ? Number(r.valor) : null);
     x.getCell(17).value = temQuebra ? { formula: `K${sr}+M${sr}+O${sr}`, result: r2((+r.mf_futuro || 0) + (+r.bn_futuro || 0) + (+r.ou_futuro || 0)) } : null;
@@ -410,19 +413,22 @@ async function montarExcel(ExcelJS, lista, ctx) {
   // ====================== Aba 4: CONTRATOS ======================
   // 1 FILIAL · 2 DATA RETORNO · 3 NOME · 4 CPF · 5 MATRÍCULA · 6 OPERADOR · 7 PRODUTO · 8 CONVÊNIO · 9 PRODUTO NO BANCO · 10 CONTRATO · 11 TIPO
   // 12 DIAS ATRASO · 13 PARCELA · 14 SALDO HOJE · 15 SALDO NO VENC. · 16 VENCIMENTO · 17 TAXA
-  const K = wb.addWorksheet('Contratos', { views: [{ state: 'frozen', ySplit: 1 }], properties: { tabColor: { argb: CATS.MF.head } } });
-  const kh = ['FILIAL', 'DATA RETORNO', 'NOME', 'CPF', 'MATRÍCULA', 'OPERADOR', 'PRODUTO', 'CONVÊNIO', 'PRODUTO NO BANCO', 'CONTRATO', 'TIPO', 'DIAS ATRASO', 'PARCELA', 'SALDO HOJE', 'SALDO NO VENCIMENTO', 'VENCIMENTO (À FRENTE)', 'TAXA % A.M.'];
-  K.columns = [16, 13, 34, 16, 20, 16, 16, 30, 34, 22, 11, 11, 13, 15, 17, 15, 11].map(w => ({ width: w }));
+  const K = wb.addWorksheet('Contratos (completo)', { views: [{ state: 'frozen', ySplit: 1 }], properties: { tabColor: { argb: CATS.MF.head } } });
+  const kh = ['FILIAL', 'DATA RETORNO', 'NOME', 'CPF', 'MATRÍCULA', 'OPERADOR', 'PRODUTO', 'CONVÊNIO', 'PRODUTO NO BANCO', 'CONTRATO', 'TIPO', 'DIAS ATRASO', 'PARCELA', 'SALDO HOJE', 'SALDO NO VENCIMENTO', 'VENCIMENTO (À FRENTE)', 'TAXA % A.M.',
+    'BANCO', 'GRUPO NO BANCO', 'STATUS', 'DATA SOLICITAÇÃO', 'PROTOCOLO', 'OBS'];
+  const KN = kh.length;
+  K.columns = [16, 13, 34, 16, 20, 16, 16, 30, 34, 22, 11, 11, 13, 15, 17, 15, 11, 11, 18, 12, 13, 14, 30].map(w => ({ width: w }));
   const khr = K.getRow(1); kh.forEach((t, i) => { const c = khr.getCell(i + 1); c.value = t; cabecalho(c, i === 14 || i === 15 ? CORAL_H : VERDE); }); khr.height = 32;
   let kr = 2;
   for (const r of sorted) for (const ct of (Array.isArray(r.contratos) ? r.contratos : [])) {
     const x = K.getRow(kr), cat = CATS[ct.cat] || CATS.OU;
     x.values = [r.filial || '', asDate(r.data_retorno), r.nome, r.cpf, ct.matricula || '', opName(r.operador_id), cat.nome, ct.convenio, ct.produto, ct.contrato, ct.tipo,
-      ct.atraso ?? null, ct.parcela ?? null, ct.hoje ?? null, ct.futuro ?? null, asDate(r.data_projecao), ct.taxa ?? null];
-    for (let i = 1; i <= 17; i++) {
+      ct.atraso ?? null, ct.parcela ?? null, ct.hoje ?? null, ct.futuro ?? null, asDate(r.data_projecao), ct.taxa ?? null,
+      r.banco || '', ct.grupo || '', r.status || '', asDate(r.data_solicitacao), r.protocolo || '', r.obs || ''];
+    for (let i = 1; i <= KN; i++) {
       const cell = x.getCell(i); cell.border = box; cell.fill = fill(cat.fill);
       if ([13, 14, 15].includes(i)) cell.numFmt = MONEY;
-      if (i === 2 || i === 16) { cell.numFmt = DATE; cell.alignment = { horizontal: 'center' }; }
+      if (i === 2 || i === 16 || i === 21) { cell.numFmt = DATE; cell.alignment = { horizontal: 'center' }; }
     }
     x.getCell(7).font = { bold: true, color: { argb: cat.head } };
     kr++;
@@ -431,11 +437,11 @@ async function montarExcel(ExcelJS, lista, ctx) {
     const x = K.getRow(kr); x.getCell(3).value = 'TOTAL';
     x.getCell(14).value = { formula: `SUM(N2:N${kr - 1})`, result: r2(tot.hoje - tot.SS.hoje) };
     x.getCell(15).value = { formula: `SUM(O2:O${kr - 1})`, result: tot.futuro };
-    for (let i = 1; i <= 17; i++) { const cell = x.getCell(i); cell.fill = fill(VERDE); cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.border = box; if (i === 14 || i === 15) cell.numFmt = MONEY; }
+    for (let i = 1; i <= KN; i++) { const cell = x.getCell(i); cell.fill = fill(VERDE); cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.border = box; if (i === 14 || i === 15) cell.numFmt = MONEY; }
   } else {
     K.getCell('C2').value = 'Nenhum contrato: os retornos de saldo ainda não foram importados para estas solicitações.';
   }
-  K.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, kr - 1), column: 17 } };
+  K.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, kr - 1), column: KN } };
 
   return wb;
 }

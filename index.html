@@ -91,6 +91,13 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .brk{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .brk table{font-size:14px}.brk th,.brk td{padding:6px 10px}
 .brk .t-MF td:first-child{border-left:4px solid #9ed36a}.brk .t-BN td:first-child{border-left:4px solid #7fb8ec}.brk .t-OU td:first-child{border-left:4px solid #b5b5b5}
+.ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:22px 0 18px}
+.up{position:relative;display:flex;flex-direction:row;align-items:center;gap:14px;padding:16px 18px;border:2px dashed var(--line);border-radius:12px;cursor:pointer;background:var(--soft);font-weight:400}
+.up:hover,.up.drag{border-color:var(--g);background:light-dark(#eef6f2,#16231f)}
+.up input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
+.up b{display:block;font-size:16px;color:var(--ink)}.up .note{display:block;margin-top:2px}
+.up .n1{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--g);color:#fff;font:700 18px "Inter Tight",sans-serif}
+#upRet .n1{background:var(--cor);color:#1b0b07}
 .ck{width:36px}
 th.r{text-align:right}
 td.cli{min-width:170px}td.cp{min-width:140px;max-width:240px;font-size:14px}
@@ -138,6 +145,15 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
   <div class="kpis money" id="kpis2"></div>
 </div></header>
 
+<section class="band" style="padding-bottom:0"><div class="wrap">
+  <div class="ups">
+    <label class="up" id="upPed"><input type="file" id="fPed" accept=".xlsx,.xls,.csv">
+      <span class="n1">1</span><span><b>Planilha de PEDIDO de saldo</b><span class="note">Clique ou arraste aqui a planilha com os clientes que você está pedindo o saldo.</span></span></label>
+    <label class="up sup-only" id="upRet"><input type="file" id="fRet" accept=".xlsx,.xls,.csv">
+      <span class="n1">2</span><span><b>Planilha de RETORNO de saldo</b><span class="note">Clique ou arraste aqui a planilha que volta com os saldos. O sistema lê pelo CPF e só traz quem foi pedido.</span></span></label>
+  </div>
+</div></section>
+
 <section class="band sup-only"><div class="wrap">
   <div class="head"><h2>Por operador</h2><span class="note">Clique num operador para filtrar</span></div>
   <div class="leg" id="leg"></div>
@@ -148,12 +164,10 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
   <div class="head">
     <h2 id="tt">Solicitações</h2>
     <div class="row">
-      <button class="sm" id="bImp">Importar Excel/CSV</button>
       <button class="sm" id="bExp">Exportar Excel</button>
       <button class="sm" id="bCopy">Copiar CSV</button>
       <button class="sm sup-only del" id="bDelSel" disabled>Excluir selecionadas</button>
       <button class="sm sup-only del" id="bDelAll">Excluir todas do filtro</button>
-      <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
     </div>
   </div>
   <div class="scroll"><table class="stack"><thead><tr><th class="sup-only ck"><input type="checkbox" id="ckAll" aria-label="Marcar todas"></th><th>Data</th><th>Cliente</th><th>Convênio / Produto</th><th>Operador</th><th>Status</th><th class="r">Saldo hoje</th><th>Retorno</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
@@ -190,9 +204,9 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
 </form></dialog>
 
 <dialog id="dImp"><div>
-  <div class="dh"><h2>Importar planilha</h2><button type="button" class="sm" id="iX">Fechar</button></div>
+  <div class="dh"><h2>Planilha de pedido de saldo</h2><button type="button" class="sm" id="iX">Fechar</button></div>
   <div class="db">
-    <p class="full note" style="margin:0">A planilha de retorno do banco (com a coluna “VP Hoje”) é reconhecida sozinha. Para pedidos, as colunas reconhecidas são: NOME, CPF, CONVENIO, PRODUTO, BANCO, DATA, STATUS, VALOR, RETORNO, PROTOCOLO, OBS. O que faltar na planilha usa os valores abaixo.</p>
+    <p class="full note" style="margin:0">Colunas reconhecidas: NOME, CPF, CONVENIO, PRODUTO, BANCO, DATA, STATUS, VALOR, RETORNO, PROTOCOLO, OBS. O que faltar na planilha usa os valores abaixo.</p>
     <label class="sup-only">Operador<select id="iOp"></select></label>
     <label>Data padrão<input type="date" id="iDt"></label>
     <label class="geral-only">Filial padrão<input id="iFi" list="lFil" placeholder="Se a planilha não tiver"></label>
@@ -208,10 +222,8 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
     <label>Data do retorno (saldo “hoje”)<input type="date" id="rDt"></label>
     <label>Vencimento à frente<input type="date" id="rVc"></label>
     <label>Status depois de importar<select id="rSt"><option>Recebido</option><option>Pago</option><option>Solicitado</option></select></label>
-    <label>Operador das solicitações novas<select id="rOp"></select></label>
-    <label class="geral-only">Filial das solicitações novas<input id="rFi" list="lFil" placeholder="Ex.: MATRIZ"></label>
-    <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="rNew" checked style="min-height:auto;width:20px;height:20px">Criar solicitação para os CPFs que não estão no sistema</label>
     <div class="full scroll" style="max-height:46vh;overflow:auto"><table class="ret" id="rTb"></table></div>
+    <div class="full" id="rFora"></div>
   </div>
   <div class="df"><div class="msg err" id="rMsg"></div><button class="pri" id="rGo" type="button">Aplicar retorno</button></div>
 </div></dialog>
@@ -500,11 +512,12 @@ $('#bExp').onclick=async()=>{
 /* Importar */
 const MAP={FILIAL:'filial',UNIDADE:'filial','NOMENCLATURA FILIAL':'filial',NOME:'nome',CLIENTE:'nome',CPF:'cpf',CONVENIO:'convenio',PRODUTO:'produto',BANCO:'banco',DATA:'data','DATA SOLICITACAO':'data','DATA DA SOLICITACAO':'data',STATUS:'status',VALOR:'valor','VALOR SALDO':'valor',SALDO:'valor',RETORNO:'retorno','DATA RETORNO':'retorno','DATA DO RETORNO':'retorno',PROTOCOLO:'protocolo',OBS:'obs',OBSERVACAO:'obs',OBSERVACOES:'obs'};
 const toIso=v=>{if(v instanceof Date&&!isNaN(v))return iso(v);const s=String(v??'').trim();let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m)return (m[3].length===2?'20'+m[3]:m[3])+'-'+pad(m[2])+'-'+pad(m[1]);m=s.match(/^\d{4}-\d{2}-\d{2}/);return m?m[0]:null};
-$('#bImp').onclick=()=>{if(!window.XLSX){toast('Carregando o leitor de Excel, tente de novo em instantes.');return}$('#file').value='';$('#file').click()};
-$('#file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
+async function lerArquivo(f,tipo){
+  if(!f)return;if(!window.XLSX){toast('Carregando o leitor de Excel, tente de novo em instantes.');return}
   try{const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
-    if(Lib.ehRetorno(XLSX,wb))return abrirRetorno(Lib.lerRetorno(XLSX,wb,f.name));
+    const eRet=Lib.ehRetorno(XLSX,wb);
+    if(tipo==='ret'){if(!eRet){toast('Essa não é a planilha de retorno (não tem a coluna VP Hoje). Para pedido, use o campo 1.');return}return abrirRetorno(Lib.lerRetorno(XLSX,wb,f.name))}
+    if(eRet){toast('Essa é a planilha de RETORNO. Anexe no campo 2.');return}
     const sn=wb.SheetNames.find(n=>norm(n)==='SOLICITACOES')||wb.SheetNames[0],sh=wb.Sheets[sn];
     const aoaR=XLSX.utils.sheet_to_json(sh,{header:1,defval:'',raw:true});let hr=aoaR.slice(0,6).findIndex(l=>l.map(norm).includes('NOME')&&l.map(norm).includes('CPF'));if(hr<0)hr=0;
     const raw=XLSX.utils.sheet_to_json(sh,{defval:'',raw:true,range:hr});
@@ -512,8 +525,15 @@ $('#file').onchange=async e=>{
     $('#iInfo').textContent=pending.length?`${pending.length} linha(s) prontas para importar de “${f.name}”.`:'Nenhuma linha com NOME e CPF foi encontrada.';
     $('#iDt').value=today();if(sup)$('#iOp').innerHTML=optHtml([[NONE,'Sem operador'],...operadores().map(p=>[p.id,p.nome])],$('#fOp').value||NONE);
     $('#iGo').disabled=!pending.length;$('#dImp').showModal();
-  }catch(err){toast('Não consegui ler esse arquivo.')}
-};
+  }catch(err){console.error(err);toast('Não consegui ler esse arquivo.')}
+}
+for(const [id,inp,tipo] of [['#upPed','#fPed','ped'],['#upRet','#fRet','ret']]){
+  const z=$(id),i=$(inp);
+  i.onchange=()=>{const f=i.files[0];i.value='';lerArquivo(f,tipo)};
+  z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag')});
+  z.addEventListener('dragleave',()=>z.classList.remove('drag'));
+  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('drag');lerArquivo(e.dataTransfer.files[0],tipo)});
+}
 $('#iX').onclick=()=>$('#dImp').close();
 
 /* Retorno de saldo (planilha que volta do banco) */
@@ -523,39 +543,44 @@ const sameCpf=c=>{const d=Lib.digits(c).padStart(11,'0');return rows.filter(r=>L
 function abrirRetorno(r){
   if(!sup){toast('Só o supervisor importa o retorno de saldo.');return}
   ret=r;r.clientes.forEach(c=>c.alvo=sameCpf(c.cpf));
-  $('#rDt').value=r.gerado||today();$('#rVc').value=r.vencimento||'';$('#rMsg').textContent='';$('#rGo').disabled=false;
-  $('#rOp').innerHTML=optHtml([[NONE,'Sem operador'],...operadores().map(p=>[p.id,p.nome])],NONE);
-  pintarRetorno();$('#dRet').showModal();
+  $('#rDt').value=r.gerado||today();$('#rVc').value=r.vencimento||'';$('#rMsg').textContent='';
+  pintarRetorno();$('#rGo').disabled=!r.clientes.some(c=>c.alvo);$('#dRet').showModal();
 }
 function pintarRetorno(){
-  const novos=$('#rNew').checked,M=v=>esc(money(v)||'R$ 0,00');
-  const lista=ret.clientes.filter(c=>c.alvo||novos),T=Lib.somar(lista);
-  const nA=ret.clientes.filter(c=>c.alvo).length,nN=ret.clientes.length-nA;
-  $('#rInfo').innerHTML=`<strong>${esc(ret.arquivo)}</strong> · ${ret.clientes.length} CPF(s): <strong>${nA}</strong> já estão no sistema e serão atualizados; <strong>${nN}</strong> não estão${novos?' e serão criados':' e serão ignorados'}.`;
-  $('#rTb').innerHTML=`<thead><tr><th>Cliente</th><th>No sistema</th><th style="text-align:right">M Fácil hoje</th><th style="text-align:right">Benefício hoje</th><th style="text-align:right">Outros hoje</th><th style="text-align:right">Total hoje</th><th style="text-align:right">Total no vencimento</th></tr></thead><tbody>
-    ${ret.clientes.map(c=>`<tr${!c.alvo&&!novos?' style="opacity:.45"':''}><td><strong>${esc(c.nome)}</strong><span class="sub" style="display:block">${esc(c.cpf)}${c.situacao&&c.situacao!=='ATIVO'?' · '+esc(c.situacao):''}</span>${(()=>{const ms=Lib.porMatricula(c.contratos);return ms.length>1?`<span class="sub" style="display:block">${ms.length} matrículas: ${ms.map(m=>esc(m.matricula)+' '+esc(money(m.hoje))).join(' · ')}</span>`:ms.length?`<span class="sub" style="display:block">Matrícula ${esc(ms[0].matricula)}</span>`:''})()}</td>
-      <td>${c.alvo?`Atualiza (${esc(br(c.alvo.data_solicitacao))} · ${esc(c.alvo.status)})`:(novos?'<strong>Nova</strong>':'Ignorado')}</td>
+  const M=v=>esc(money(v)||'R$ 0,00');
+  const lista=ret.clientes.filter(c=>c.alvo),fora=ret.clientes.filter(c=>!c.alvo),T=Lib.somar(lista);
+  const noArq=new Set(ret.clientes.map(c=>Lib.digits(c.cpf).padStart(11,'0')));
+  const semRet=rows.filter(r=>r.status==='Solicitado'&&!noArq.has(Lib.digits(r.cpf).padStart(11,'0')));
+  $('#rInfo').innerHTML=`<strong>${esc(ret.arquivo)}</strong> · ${ret.clientes.length} CPF(s) no arquivo. <strong>${lista.length}</strong> foram pedidos e serão atualizados.`
+    +(fora.length?` <strong style="color:var(--cor)">${fora.length}</strong> não estavam no pedido e foram ignorados.`:'')
+    +(lista.length?'':'<br><strong style="color:var(--cor)">Nenhum CPF desse retorno está nas solicitações. Anexe primeiro a planilha de pedido (campo 1).</strong>');
+  $('#rFora').innerHTML=(fora.length?`<details><summary class="note">Ver os ${fora.length} CPF(s) ignorados (não foram pedidos)</summary><p class="note" style="margin:6px 0">${fora.map(c=>esc(c.nome)+' · '+esc(c.cpf)).join('<br>')}</p></details>`:'')
+    +(semRet.length?`<details><summary class="note">${semRet.length} pedido(s) aguardando que não vieram neste retorno</summary><p class="note" style="margin:6px 0">${semRet.map(r=>esc(r.nome)+' · '+esc(r.cpf)+' · pedido em '+esc(br(r.data_solicitacao))).join('<br>')}</p></details>`:'');
+  if(!lista.length){$('#rTb').innerHTML='';return}
+  $('#rTb').innerHTML=`<thead><tr><th>Cliente</th><th>Matrícula</th><th>Pedido</th><th style="text-align:right">M Fácil hoje</th><th style="text-align:right">Benefício hoje</th><th style="text-align:right">Outros hoje</th><th style="text-align:right">Total hoje</th><th style="text-align:right">Total no vencimento</th></tr></thead><tbody>
+    ${lista.map(c=>`<tr><td><strong>${esc(c.alvo.nome||c.nome)}</strong><span class="sub" style="display:block">${esc(c.cpf)}${c.situacao&&c.situacao!=='ATIVO'?' · '+esc(c.situacao):''}</span></td>
+      <td class="nw">${Lib.porMatricula(c.contratos).map(m=>`<strong>${esc(m.matricula||'—')}</strong>${Lib.porMatricula(c.contratos).length>1?` <span class="sub">${esc(money(m.hoje))}</span>`:''}`).join('<br>')||'<span class="sub">sem contrato</span>'}</td>
+      <td class="nw">${esc(br(c.alvo.data_solicitacao))}<span class="sub" style="display:block">${esc(c.alvo.status)}${c.alvo.filial?' · '+esc(c.alvo.filial):''}</span></td>
       <td class="num">${M(c.mf_hoje)}</td><td class="num">${M(c.bn_hoje)}</td><td class="num">${M(c.ou_hoje)}</td><td class="num"><strong>${M(c.total_hoje)}</strong></td><td class="num">${M(c.total_futuro)}</td></tr>`).join('')}
-    <tr><td colspan="2"><strong>TOTAL (${lista.length})</strong></td><td class="num"><strong>${M(T.MF.hoje)}</strong></td><td class="num"><strong>${M(T.BN.hoje)}</strong></td><td class="num"><strong>${M(T.OU.hoje)}</strong></td><td class="num"><strong>${M(T.hoje)}</strong></td><td class="num"><strong>${M(T.futuro)}</strong></td></tr></tbody>`;
+    <tr><td colspan="3"><strong>TOTAL (${lista.length})</strong></td><td class="num"><strong>${M(T.MF.hoje)}</strong></td><td class="num"><strong>${M(T.BN.hoje)}</strong></td><td class="num"><strong>${M(T.OU.hoje)}</strong></td><td class="num"><strong>${M(T.hoje)}</strong></td><td class="num"><strong>${M(T.futuro)}</strong></td></tr></tbody>`;
 }
-$('#rNew').onchange=pintarRetorno;
 $('#rX').onclick=()=>$('#dRet').close();
 $('#rGo').onclick=async()=>{
   const b=$('#rGo');b.disabled=true;$('#rMsg').textContent='';
-  const dt=$('#rDt').value||today(),vc=$('#rVc').value||null,st=$('#rSt').value,op=$('#rOp').value===NONE?null:$('#rOp').value,novos=$('#rNew').checked;
-  let ok=0,cri=0;const todo=ret.clientes.filter(c=>c.alvo||novos);
+  const dt=$('#rDt').value||today(),vc=$('#rVc').value||null,st=$('#rSt').value;
+  let ok=0,cri=0;const todo=ret.clientes.filter(c=>c.alvo);
   for(const c of todo){
     const d={mf_hoje:c.mf_hoje,mf_futuro:c.mf_futuro,bn_hoje:c.bn_hoje,bn_futuro:c.bn_futuro,ou_hoje:c.ou_hoje,ou_futuro:c.ou_futuro,
       valor:c.total_hoje,data_projecao:vc,retorno_arquivo:ret.arquivo,contratos:c.contratos,status:st,data_retorno:st==='Solicitado'?null:dt};
     const semSaldo=!c.contratos.length&&c.situacao?c.situacao:'';
     let q;
     if(c.alvo){if(semSaldo&&!String(c.alvo.obs||'').includes(semSaldo))d.obs=[c.alvo.obs,semSaldo].filter(Boolean).join(' · ');q=sb.from('solicitacoes').update(d).eq('id',c.alvo.id)}
-    else{Object.assign(d,{nome:c.nome,cpf:c.cpf,convenio:c.convenio,banco:'MASTER',produto:c.categorias.map(k=>Lib.CATS[k].nome).join(' + ')||null,data_solicitacao:dt,operador_id:op,filial:geral?($('#rFi').value.trim().toUpperCase()||null):(me.filial||null),obs:semSaldo||null});q=sb.from('solicitacoes').insert(d)}
+    else continue;
     const {error}=await q;
     if(error){$('#rMsg').textContent=(/column|coluna|schema cache/i.test(error.message)?'O banco ainda não tem as colunas novas. Rode o arquivo schema.sql no Supabase (SQL Editor) e tente de novo. ':'')+`Parou em ${ok} de ${todo.length}: ${error.message}`;b.disabled=false;load();return}
     ok++;if(!c.alvo)cri++;$('#rMsg').textContent=`Aplicando… ${ok} de ${todo.length}`;
   }
-  $('#dRet').close();toast(`Retorno aplicado: ${ok-cri} atualizada(s), ${cri} criada(s)`);b.disabled=false;load();
+  $('#dRet').close();toast(`Retorno aplicado: ${ok} solicitação(ões) atualizada(s)`);b.disabled=false;load();
 };
 $('#iGo').onclick=async()=>{
   const b=$('#iGo');b.disabled=true;
