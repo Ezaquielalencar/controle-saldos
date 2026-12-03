@@ -91,8 +91,13 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .brk{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .brk table{font-size:14px}.brk th,.brk td{padding:6px 10px}
 .brk .t-MF td:first-child{border-left:4px solid #9ed36a}.brk .t-BN td:first-child{border-left:4px solid #7fb8ec}.brk .t-OU td:first-child{border-left:4px solid #b5b5b5}
+.ck{width:36px}.ck input{width:20px;height:20px;min-height:auto;margin:0;cursor:pointer}
+tr.selr td{background:light-dark(#fff3f0,#2a1714)}
+button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a2a22)}button.del:disabled{opacity:.45;cursor:default}
+.fil{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--soft);border:1px solid var(--line);font-size:13px;font-weight:600;white-space:nowrap}
 .ret{width:100%;font-size:14px}.ret td,.ret th{padding:6px 8px}
 [hidden]{display:none!important}
+.opsT td select{min-height:36px;padding:4px 8px}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -122,6 +127,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <label class="sup-only">Operador<select id="fOp"><option value="">Todos</option></select></label>
     <label>Status<select id="fSt"><option value="">Todos</option></select></label>
     <label>Banco<select id="fBc"><option value="">Todos</option></select></label>
+    <label class="geral-only">Filial<select id="fFi"><option value="">Todas</option></select></label>
     <label style="flex:1 1 200px">Buscar nome ou CPF<input id="fQ" placeholder="Ex.: Bertani ou 025.948"></label>
   </div>
   <div class="kpis" id="kpis"></div>
@@ -141,16 +147,18 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <button class="sm" id="bImp">Importar Excel/CSV</button>
       <button class="sm" id="bExp">Exportar Excel</button>
       <button class="sm" id="bCopy">Copiar CSV</button>
+      <button class="sm sup-only del" id="bDelSel" disabled>Excluir selecionadas</button>
+      <button class="sm sup-only del" id="bDelAll">Excluir todas do filtro</button>
       <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
     </div>
   </div>
-  <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Cliente</th><th>Convênio</th><th>Produto</th><th>Banco</th><th>Operador</th><th>Status</th><th>Saldo hoje</th><th>Retorno</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="scroll"><table class="stack"><thead><tr><th class="sup-only ck"><input type="checkbox" id="ckAll" aria-label="Marcar todas"></th><th>Data</th><th>Filial</th><th>Cliente</th><th>Convênio</th><th>Produto</th><th>Banco</th><th>Operador</th><th>Status</th><th>Saldo hoje</th><th>Retorno</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
   <div class="empty" id="empty">Carregando solicitações…</div>
 </div></section>
 
 <section class="band sup-only" style="padding-top:0"><div class="wrap">
   <div class="head"><h2>Operadores</h2><span class="note">Novos usuários são criados no painel do Supabase (veja o guia). Aqui você ajusta o nome e bloqueia o acesso.</span></div>
-  <div class="scroll"><table class="stack opsT"><thead><tr><th>Usuário</th><th>Nome</th><th>Papel</th><th>Acesso</th><th></th></tr></thead><tbody id="opsB"></tbody></table></div>
+  <div class="scroll"><table class="stack opsT"><thead><tr><th>Usuário</th><th>Nome</th><th>Filial</th><th>Papel</th><th>Acesso</th><th></th></tr></thead><tbody id="opsB"></tbody></table></div>
 </div></section>
 </div>
 
@@ -159,6 +167,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="db">
     <label class="full">Nome do cliente<input name="nome" required></label>
     <label>CPF<input name="cpf" inputmode="numeric" required></label>
+    <label>Filial<input name="filial" list="lFil" placeholder="Ex.: MATRIZ, FILIAL POÁ"></label>
     <label>Convênio<input name="convenio" list="lConv"></label>
     <label>Produto<select name="produto"><option>CARTÃO/BENEFICIO</option><option>CARTÃO CONSIGNADO</option><option>CREDITO</option><option>EMPRÉSTIMO</option></select></label>
     <label>Banco<input name="banco" list="lBanco"></label>
@@ -182,6 +191,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <p class="full note" style="margin:0">A planilha de retorno do banco (com a coluna “VP Hoje”) é reconhecida sozinha. Para pedidos, as colunas reconhecidas são: NOME, CPF, CONVENIO, PRODUTO, BANCO, DATA, STATUS, VALOR, RETORNO, PROTOCOLO, OBS. O que faltar na planilha usa os valores abaixo.</p>
     <label class="sup-only">Operador<select id="iOp"></select></label>
     <label>Data padrão<input type="date" id="iDt"></label>
+    <label class="geral-only">Filial padrão<input id="iFi" list="lFil" placeholder="Se a planilha não tiver"></label>
     <p class="full" id="iInfo" style="margin:0"></p>
   </div>
   <div class="df"><span></span><button class="pri" id="iGo" type="button">Importar</button></div>
@@ -195,10 +205,21 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <label>Vencimento à frente<input type="date" id="rVc"></label>
     <label>Status depois de importar<select id="rSt"><option>Recebido</option><option>Pago</option><option>Solicitado</option></select></label>
     <label>Operador das solicitações novas<select id="rOp"></select></label>
+    <label class="geral-only">Filial das solicitações novas<input id="rFi" list="lFil" placeholder="Ex.: MATRIZ"></label>
     <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="rNew" checked style="min-height:auto;width:20px;height:20px">Criar solicitação para os CPFs que não estão no sistema</label>
     <div class="full scroll" style="max-height:46vh;overflow:auto"><table class="ret" id="rTb"></table></div>
   </div>
   <div class="df"><div class="msg err" id="rMsg"></div><button class="pri" id="rGo" type="button">Aplicar retorno</button></div>
+</div></dialog>
+
+<dialog id="dDelM"><div>
+  <div class="dh"><h2 id="xT">Excluir solicitações</h2><button type="button" class="sm" id="xX">Fechar</button></div>
+  <div class="db">
+    <p class="full" id="xInfo" style="margin:0"></p>
+    <label class="full" id="xConfL">Para confirmar, digite EXCLUIR<input id="xConf" autocomplete="off" autocapitalize="characters"></label>
+    <p class="full note" style="margin:0">As solicitações saem da lista, mas cada exclusão fica registrada no histórico.</p>
+  </div>
+  <div class="df"><div class="msg err" id="xMsg"></div><div class="row"><button type="button" id="xC">Cancelar</button><button class="pri" id="xGo" type="button">Excluir</button></div></div>
 </div></dialog>
 
 <dialog id="dPwd"><form id="pF">
@@ -207,7 +228,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="df"><div class="msg err" id="pM"></div><button class="pri">Salvar senha</button></div>
 </form></dialog>
 
-<datalist id="lConv"></datalist><datalist id="lBanco"></datalist>
+<datalist id="lConv"></datalist><datalist id="lFil"></datalist><datalist id="lBanco"></datalist>
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
@@ -236,7 +257,7 @@ const Lib=window.SaldosLib;
 const cfg=window.CONFIG||{};
 if(!window.supabase||!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('COLE')){$('#lM').textContent='Sistema ainda não configurado: preencha o arquivo config.js com os dados do Supabase.';$('#lB').disabled=true;return}
 const sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
-let me=null,sup=false,rows=[],perfis=[],editRow=null,pending=[],channel=null,loaded=false;
+let me=null,sup=false,geral=false,rows=[],perfis=[],editRow=null,pending=[],channel=null,loaded=false;
 const opName=id=>!id?'Sem operador':(perfis.find(p=>p.id===id)?.nome||(id===me?.id?me.nome:'Operador'));
 
 $('#fSt').innerHTML='<option value="">Todos</option>'+ST.map(s=>`<option>${s}</option>`).join('');
@@ -255,10 +276,14 @@ async function enter(u){
   if(me?.id===u.id)return;
   const {data,error}=await sb.from('perfis').select('*').eq('id',u.id).maybeSingle();
   if(error||!data||!data.ativo){await sb.auth.signOut();$('#lM').textContent=data&&!data.ativo?'Seu acesso está bloqueado. Fale com o supervisor.':'Usuário sem perfil. Fale com o supervisor.';return}
-  me=data;sup=data.papel==='supervisor';
+  me=data;sup=data.papel==='supervisor';geral=sup&&!data.filial;
   document.querySelectorAll('.sup-only').forEach(x=>x.hidden=!sup);
+  document.querySelectorAll('.geral-only').forEach(x=>x.hidden=!geral);
   document.querySelectorAll('.sup').forEach(x=>x.disabled=!sup);
-  $('#sub').textContent=sup?`Supervisor ${me.nome} · você vê e atualiza as solicitações de todos`:`Operador ${me.nome} · você vê só as suas solicitações`;
+  F.filial.disabled=!geral;
+  $('#sub').textContent=geral?`Supervisor geral ${me.nome} · você vê todas as filiais`
+    :sup?`Supervisor ${me.nome} · Filial ${me.filial} · você vê só as solicitações da sua filial`
+    :`Operador ${me.nome}${me.filial?' · Filial '+me.filial:''} · você vê só as suas solicitações`;
   $('#vLogin').hidden=true;$('#vApp').hidden=false;
   await load();
   channel=sb.channel('sol').on('postgres_changes',{event:'*',schema:'public',table:'solicitacoes'},()=>{clearTimeout(load.t);load.t=setTimeout(load,400)}).subscribe();
@@ -285,12 +310,12 @@ function setPeriod(p){
 }
 document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>setPeriod(c.dataset.p));
 ['#fDe','#fAte'].forEach(s=>$(s).addEventListener('input',()=>{document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));render()}));
-['#fOp','#fSt','#fBc'].forEach(s=>$(s).addEventListener('change',render));
+['#fOp','#fSt','#fBc','#fFi'].forEach(s=>$(s).addEventListener('change',render));
 $('#fQ').addEventListener('input',render);
 const opKey=r=>r.operador_id||NONE;
 function filtered(){
-  const de=$('#fDe').value,ate=$('#fAte').value,op=$('#fOp').value,st=$('#fSt').value,bc=$('#fBc').value,q=norm($('#fQ').value),qd=q.replace(/\D/g,'');
-  return rows.filter(r=>(!de||r.data_solicitacao>=de)&&(!ate||r.data_solicitacao<=ate)&&(!op||opKey(r)===op)&&(!st||r.status===st)&&(!bc||r.banco===bc)
+  const de=$('#fDe').value,ate=$('#fAte').value,op=$('#fOp').value,st=$('#fSt').value,bc=$('#fBc').value,fi=$('#fFi').value,q=norm($('#fQ').value),qd=q.replace(/\D/g,'');
+  return rows.filter(r=>(!de||r.data_solicitacao>=de)&&(!ate||r.data_solicitacao<=ate)&&(!op||opKey(r)===op)&&(!st||r.status===st)&&(!bc||r.banco===bc)&&(!fi||(fi===NONE?!r.filial:r.filial===fi))
     &&(!q||norm(r.nome).includes(q)||(qd&&String(r.cpf).replace(/\D/g,'').includes(qd))))
    .sort((a,b)=>(b.data_solicitacao||'').localeCompare(a.data_solicitacao||'')||String(a.nome).localeCompare(String(b.nome)));
 }
@@ -301,6 +326,8 @@ const uniq=k=>[...new Set(rows.map(r=>r[k]).filter(Boolean))].sort((a,b)=>a.loca
 function render(){
   if(sup){const c=$('#fOp').value;$('#fOp').innerHTML='<option value="">Todos</option>'+optHtml([...perfis.map(p=>[p.id,p.nome]),[NONE,'Sem operador']],c)}
   {const c=$('#fBc').value;$('#fBc').innerHTML='<option value="">Todos</option>'+uniq('banco').map(v=>`<option${v===c?' selected':''}>${esc(v)}</option>`).join('')}
+  {const c=$('#fFi').value;$('#fFi').innerHTML='<option value="">Todas</option>'+uniq('filial').map(v=>`<option${v===c?' selected':''}>${esc(v)}</option>`).join('')+`<option value="${NONE}"${c===NONE?' selected':''}>Sem filial</option>`}
+  $('#lFil').innerHTML=[...new Set([...uniq('filial'),...perfis.map(p=>p.filial).filter(Boolean)])].sort().map(v=>`<option value="${esc(v)}">`).join('');
   $('#lConv').innerHTML=uniq('convenio').map(v=>`<option value="${esc(v)}">`).join('');
   $('#lBanco').innerHTML=uniq('banco').map(v=>`<option value="${esc(v)}">`).join('');
   const f=filtered();
@@ -323,17 +350,22 @@ function render(){
       <span class="bar" style="width:${o.n?Math.max(8,o.n/max*100):0}%">${ST.filter(s=>o.s[s]).map(s=>`<i class="s-${s}" style="width:${o.s[s]/o.n*100}%" title="${s}: ${o.s[s]}"></i>`).join('')}</span>
       <span class="n"><strong>${o.n}</strong> · ${o.s.Solicitado||0} aguardando${o.v?' · '+esc(money(o.v)):''}</span></button>`).join(''):'<p class="note">Nenhum operador cadastrado ainda.</p>';
     $('#opsB').innerHTML=perfis.map(p=>`<tr><td>${esc(p.usuario)}</td><td><input data-nm="${esc(p.id)}" value="${esc(p.nome)}" maxlength="60"></td>
-      <td>${p.papel==='supervisor'?'Supervisor':'Operador'}</td><td>${p.ativo?'Liberado':'<strong style="color:var(--cor)">Bloqueado</strong>'}</td>
+      <td>${geral?`<input data-fi="${esc(p.id)}" value="${esc(p.filial||'')}" list="lFil" placeholder="${p.papel==='supervisor'?'Vazio = geral':'Sem filial'}" maxlength="40">`:esc(p.filial||'')}</td>
+      <td>${geral&&p.id!==me.id?`<select data-pp="${esc(p.id)}"><option value="operador"${p.papel==='operador'?' selected':''}>Operador</option><option value="supervisor"${p.papel==='supervisor'?' selected':''}>Supervisor</option></select>`:(p.papel==='supervisor'?(p.filial?'Supervisor':'Supervisor geral'):'Operador')}</td><td>${p.ativo?'Liberado':'<strong style="color:var(--cor)">Bloqueado</strong>'}</td>
       <td>${p.id===me.id?'':`<button class="sm" data-tg="${esc(p.id)}" type="button">${p.ativo?'Bloquear':'Liberar'}</button>`}</td></tr>`).join('');
   }
   $('#tt').textContent=`Solicitações (${f.length})`;
-  $('#tb').innerHTML=f.map(r=>{const d=r.status==='Solicitado'?days(r.data_solicitacao):0;return `<tr>
+  for(const id of [...sel])if(!f.some(r=>r.id===id))sel.delete(id);
+  $('#tb').innerHTML=f.map(r=>{const d=r.status==='Solicitado'?days(r.data_solicitacao):0;return `<tr${sel.has(r.id)?' class="selr"':''}>
+    ${sup?`<td class="ck"><input type="checkbox" data-ck="${esc(r.id)}"${sel.has(r.id)?' checked':''} aria-label="Selecionar ${esc(r.nome)}"></td>`:''}
     <td class="nw">${esc(br(r.data_solicitacao))}${d>5?`<span class="late">${d} dias sem retorno</span>`:''}</td>
+    <td>${r.filial?`<span class="fil">${esc(r.filial)}</span>`:''}</td>
     <td><strong>${esc(r.nome)}</strong><span class="sub" style="display:block">${esc(r.cpf)}</span></td>
     <td>${esc(r.convenio)}</td><td>${esc(r.produto)}</td><td>${esc(r.banco)}</td><td>${esc(opName(r.operador_id))}</td>
     <td><span class="tag s-${ST.includes(r.status)?r.status:'Cancelado'}">${esc(r.status)}</span></td>
     <td class="num">${esc(money(r.valor))}${splitHtml(r)}</td><td class="nw">${esc(br(r.data_retorno))}${r.data_projecao?`<span class="split fut">Venc. ${esc(br(r.data_projecao))}</span>`:''}</td>
     <td><button class="sm" data-ed="${esc(r.id)}" type="button">${sup?'Atualizar':'Abrir'}</button></td></tr>`}).join('');
+  pintarSel(f);
   $('#empty').style.display=f.length?'none':'block';
   if(!f.length&&loaded)$('#empty').textContent=rows.length?'Nenhuma solicitação com esses filtros.':'Nenhuma solicitação ainda. Use “Nova solicitação” ou importe uma planilha.';
 }
@@ -345,18 +377,22 @@ function splitHtml(r){
 }
 $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-op]');if(!b)return;const s=$('#fOp');s.value=s.value===b.dataset.op?'':b.dataset.op;render();$('#tt').scrollIntoView({behavior:'smooth'})});
 $('#tb').addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(b)openForm(rows.find(r=>r.id===b.dataset.ed))});
-$('#opsB').addEventListener('change',async e=>{const i=e.target.closest('[data-nm]');if(!i)return;const nome=i.value.trim().toUpperCase();if(!nome)return;
+$('#opsB').addEventListener('change',async e=>{
+  const fi=e.target.closest('[data-fi]'),pp=e.target.closest('[data-pp]');
+  if(fi||pp){const upd=fi?{filial:fi.value.trim().toUpperCase()||null}:{papel:pp.value};
+    const {error}=await sb.from('perfis').update(upd).eq('id',(fi||pp).dataset[fi?'fi':'pp']);toast(error?'Não foi possível salvar.':fi?'Filial atualizada':'Papel atualizado');load();return}
+  const i=e.target.closest('[data-nm]');if(!i)return;const nome=i.value.trim().toUpperCase();if(!nome)return;
   const {error}=await sb.from('perfis').update({nome}).eq('id',i.dataset.nm);toast(error?'Não foi possível salvar o nome.':'Nome atualizado');load()});
 $('#opsB').addEventListener('click',async e=>{const b=e.target.closest('[data-tg]');if(!b)return;const p=perfis.find(x=>x.id===b.dataset.tg);
   const {error}=await sb.from('perfis').update({ativo:!p.ativo}).eq('id',p.id);toast(error?'Não foi possível alterar.':p.ativo?'Acesso bloqueado':'Acesso liberado');load()});
 
 /* Formulário */
-const F=$('#frm');const FIELDS=['nome','cpf','convenio','produto','banco','data_solicitacao','status','data_retorno','protocolo','obs'];
+const F=$('#frm');const FIELDS=['nome','cpf','filial','convenio','produto','banco','data_solicitacao','status','data_retorno','protocolo','obs'];
 async function openForm(r){
   editRow=r||null;F.reset();$('#dMsg').textContent='';$('#dDel').textContent='Excluir';$('#dDel').dataset.c='';
   $('#dT').textContent=r?(sup?'Atualizar solicitação':'Minha solicitação'):'Nova solicitação';$('#dDel').hidden=!sup||!r;
   if(sup)F.op.innerHTML=optHtml([[NONE,'Sem operador'],...operadores().map(p=>[p.id,p.nome])],r?opKey(r):NONE);
-  const v=r||{data_solicitacao:today(),status:'Solicitado'};
+  const v=r||{data_solicitacao:today(),status:'Solicitado',filial:geral?'':me.filial};
   for(const k of FIELDS)if(v[k]!=null&&F[k])F[k].value=v[k];
   F.valor.value=num(v.valor)!=null?num(v.valor).toLocaleString('pt-BR',{minimumFractionDigits:2}):'';
   const bk=$('#brk');bk.hidden=!(r&&(r.mf_hoje!=null||r.bn_hoje!=null||r.ou_hoje!=null));
@@ -364,8 +400,10 @@ async function openForm(r){
     bk.innerHTML=`<div class="scroll"><table><thead><tr><th>Produto</th><th style="text-align:right">Saldo hoje</th><th style="text-align:right">No vencimento${r.data_projecao?' ('+esc(br(r.data_projecao))+')':''}</th><th style="text-align:right">Contratos</th></tr></thead><tbody>
       ${Lib.CAT_KEYS.filter(c=>c!=='OU'||+r.ou_hoje||+r.ou_futuro).map(c=>{const k=c.toLowerCase();return `<tr class="t-${c}"><td><strong>${Lib.CATS[c].nome}</strong></td><td class="num">${esc(money(r[k+'_hoje']||0))}</td><td class="num">${esc(money(r[k+'_futuro']||0))}</td><td class="num">${C.filter(x=>x.cat===c).length}</td></tr>`}).join('')}
       <tr><td><strong>TOTAL</strong></td><td class="num"><strong>${esc(money((+r.mf_hoje||0)+(+r.bn_hoje||0)+(+r.ou_hoje||0)))}</strong></td><td class="num"><strong>${esc(money((+r.mf_futuro||0)+(+r.bn_futuro||0)+(+r.ou_futuro||0)))}</strong></td><td class="num">${C.length}</td></tr></tbody></table></div>
-      ${C.length?`<details style="padding:6px 10px"><summary class="note">Ver contratos (${C.length})</summary><div class="scroll"><table><thead><tr><th>Produto</th><th>Contrato</th><th>Produto no banco</th><th>Atraso</th><th style="text-align:right">Hoje</th><th style="text-align:right">Vencimento</th></tr></thead><tbody>
-        ${C.map(x=>`<tr class="t-${esc(x.cat)}"><td>${esc((Lib.CATS[x.cat]||Lib.CATS.OU).nome)}</td><td class="nw">${esc(x.contrato)}</td><td>${esc(x.produto)}</td><td class="num">${x.atraso!=null?esc(x.atraso)+' d':''}</td><td class="num">${esc(money(x.hoje))}</td><td class="num">${esc(money(x.futuro))}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+      ${(()=>{const ms=Lib.porMatricula(C);return ms.length?`<div class="scroll" style="border-top:1px solid var(--line)"><table><thead><tr><th>Matrícula</th><th style="text-align:right">M Fácil hoje</th><th style="text-align:right">Benefício hoje</th>${+r.ou_hoje?'<th style="text-align:right">Outros hoje</th>':''}<th style="text-align:right">Total hoje</th><th style="text-align:right">No vencimento</th></tr></thead><tbody>
+        ${ms.map(m=>`<tr><td class="nw"><strong>${esc(m.matricula||'(sem matrícula)')}</strong>${m.convenio?`<span class="sub" style="display:block">${esc(m.convenio)}</span>`:''}</td><td class="num">${esc(money(m.MF.hoje))}</td><td class="num">${esc(money(m.BN.hoje))}</td>${+r.ou_hoje?`<td class="num">${esc(money(m.OU.hoje))}</td>`:''}<td class="num"><strong>${esc(money(m.hoje))}</strong></td><td class="num">${esc(money(m.futuro))}</td></tr>`).join('')}</tbody></table></div>`:''})()}
+      ${C.length?`<details style="padding:6px 10px"><summary class="note">Ver contratos (${C.length})</summary><div class="scroll"><table><thead><tr><th>Produto</th><th>Matrícula</th><th>Contrato</th><th>Produto no banco</th><th>Atraso</th><th style="text-align:right">Hoje</th><th style="text-align:right">Vencimento</th></tr></thead><tbody>
+        ${C.map(x=>`<tr class="t-${esc(x.cat)}"><td>${esc((Lib.CATS[x.cat]||Lib.CATS.OU).nome)}</td><td class="nw">${esc(x.matricula||'')}</td><td class="nw">${esc(x.contrato)}</td><td>${esc(x.produto)}</td><td class="num">${x.atraso!=null?esc(x.atraso)+' d':''}</td><td class="num">${esc(money(x.hoje))}</td><td class="num">${esc(money(x.futuro))}</td></tr>`).join('')}</tbody></table></div></details>`:''}
       ${r.retorno_arquivo?`<p class="note" style="margin:6px 10px">Retorno: ${esc(r.retorno_arquivo)}</p>`:''}`}
   const h=$('#hist');h.hidden=true;$('#dlg').showModal();
   if(r){const {data}=await sb.from('historico').select('*').eq('solicitacao_id',r.id).order('quando');
@@ -377,7 +415,7 @@ F.status.addEventListener('change',()=>{if(F.status.value!=='Solicitado'&&!F.dat
 F.addEventListener('submit',async e=>{
   e.preventDefault();
   const d={};for(const k of FIELDS)d[k]=String(F[k].value||'').trim()||null;
-  d.nome=d.nome.toUpperCase();d.cpf=cpfFmt(d.cpf);d.valor=parseVal(F.valor.value);
+  d.nome=d.nome.toUpperCase();d.cpf=cpfFmt(d.cpf);if(d.filial)d.filial=d.filial.toUpperCase();if(!geral)d.filial=me.filial||null;d.valor=parseVal(F.valor.value);
   if(sup)d.operador_id=F.op.value===NONE?null:F.op.value;else{delete d.status;delete d.data_retorno;delete d.valor;if(!editRow)d.operador_id=me.id}
   if(!d.status&&sup)d.status='Solicitado';
   $('#dS').disabled=true;
@@ -392,6 +430,36 @@ $('#dDel').onclick=async()=>{
   if(error){$('#dMsg').textContent='Não foi possível excluir.';return}$('#dlg').close();toast('Solicitação excluída (fica no histórico)');load();
 };
 
+/* Exclusão por unidade (marcadas) ou geral (todas do filtro) */
+const sel=new Set();let delIds=[];
+function pintarSel(f){
+  if(!sup)return;const n=sel.size;
+  $('#bDelSel').disabled=!n;$('#bDelSel').textContent=n?`Excluir selecionadas (${n})`:'Excluir selecionadas';
+  $('#bDelAll').textContent=`Excluir todas do filtro (${f.length})`;$('#bDelAll').disabled=!f.length;
+  const a=$('#ckAll');a.checked=f.length>0&&f.every(r=>sel.has(r.id));a.indeterminate=!a.checked&&f.some(r=>sel.has(r.id));
+}
+$('#tb').addEventListener('change',e=>{const c=e.target.closest('[data-ck]');if(!c)return;c.checked?sel.add(c.dataset.ck):sel.delete(c.dataset.ck);c.closest('tr').classList.toggle('selr',c.checked);pintarSel(filtered())});
+$('#ckAll').addEventListener('change',e=>{const f=filtered();f.forEach(r=>e.target.checked?sel.add(r.id):sel.delete(r.id));render()});
+function abrirExcluir(ids,geral){
+  delIds=ids;const lista=rows.filter(r=>ids.includes(r.id)),T=Lib.somar(lista);
+  $('#xT').textContent=geral?'Excluir todas do filtro':'Excluir selecionadas';
+  const fil=[...new Set(lista.map(r=>r.filial||'Sem filial'))];
+  $('#xInfo').innerHTML=`Você vai excluir <strong>${ids.length}</strong> solicitação(ões)${fil.length<=4?' · Filial: <strong>'+fil.map(esc).join(', ')+'</strong>':''} · saldo hoje somado: <strong>${esc(money(T.hoje)||'R$ 0,00')}</strong>.`
+    +(geral?`<br><span class="note">Filtro atual: ${esc(filtroTxt().split('   ·   Gerado')[0])}</span>`:'')
+    +(ids.length<=8?'<br>'+lista.map(r=>esc(r.nome)).join(' · '):'');
+  $('#xConfL').hidden=!geral&&ids.length<=5;$('#xConf').value='';$('#xMsg').textContent='';$('#xGo').disabled=false;$('#dDelM').showModal();
+}
+$('#bDelSel').onclick=()=>sel.size&&abrirExcluir([...sel],false);
+$('#bDelAll').onclick=()=>{const f=filtered();if(f.length)abrirExcluir(f.map(r=>r.id),true)};
+$('#xX').onclick=$('#xC').onclick=()=>$('#dDelM').close();
+$('#xGo').onclick=async()=>{
+  if(!$('#xConfL').hidden&&norm($('#xConf').value)!=='EXCLUIR'){$('#xMsg').textContent='Digite EXCLUIR para confirmar.';return}
+  const b=$('#xGo');b.disabled=true;let ok=0;
+  for(let i=0;i<delIds.length;i+=100){const part=delIds.slice(i,i+100);const {error}=await sb.from('solicitacoes').delete().in('id',part);
+    if(error){$('#xMsg').textContent=`Parou em ${ok} de ${delIds.length}: ${error.message}`;b.disabled=false;load();return}ok+=part.length;$('#xMsg').textContent=`Excluindo… ${ok} de ${delIds.length}`}
+  delIds.forEach(id=>sel.delete(id));$('#dDelM').close();toast(`${ok} solicitação(ões) excluída(s) (ficam no histórico)`);load();
+};
+
 /* Senha */
 $('#bPwd').onclick=()=>{$('#pF').reset();$('#pM').textContent='';$('#dPwd').showModal()};
 $('#pX').onclick=()=>$('#dPwd').close();
@@ -399,7 +467,7 @@ $('#pF').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updat
   if(error){$('#pM').textContent='Não foi possível trocar: '+error.message;return}$('#dPwd').close();toast('Senha alterada')};
 
 /* Exportar */
-const COLS=[['DATA SOLICITAÇÃO',r=>br(r.data_solicitacao)],['NOME',r=>r.nome],['CPF',r=>r.cpf],['CONVENIO',r=>r.convenio],['PRODUTO',r=>r.produto],['BANCO',r=>r.banco],['OPERADOR',r=>opName(r.operador_id)],['STATUS',r=>r.status],['VALOR SALDO',r=>num(r.valor)??''],
+const COLS=[['FILIAL',r=>r.filial||''],['DATA SOLICITAÇÃO',r=>br(r.data_solicitacao)],['NOME',r=>r.nome],['CPF',r=>r.cpf],['CONVENIO',r=>r.convenio],['PRODUTO',r=>r.produto],['BANCO',r=>r.banco],['OPERADOR',r=>opName(r.operador_id)],['STATUS',r=>r.status],['VALOR SALDO',r=>num(r.valor)??''],
   ['M FACIL HOJE',r=>num(r.mf_hoje)??''],['M FACIL VENCIMENTO',r=>num(r.mf_futuro)??''],['BENEFICIO HOJE',r=>num(r.bn_hoje)??''],['BENEFICIO VENCIMENTO',r=>num(r.bn_futuro)??''],['OUTROS HOJE',r=>num(r.ou_hoje)??''],['OUTROS VENCIMENTO',r=>num(r.ou_futuro)??''],
   ['DATA RETORNO',r=>br(r.data_retorno)],['DATA VENCIMENTO',r=>br(r.data_projecao)],['PROTOCOLO',r=>r.protocolo||''],['OBS',r=>r.obs||'']];
 const aoa=()=>[COLS.map(c=>c[0]),...filtered().map(r=>COLS.map(c=>c[1](r)??''))];
@@ -410,7 +478,7 @@ function filtroTxt(){
   const de=$('#fDe').value,ate=$('#fAte').value,p=[];
   p.push('Período: '+(de||ate?(de?br(de):'início')+' até '+(ate?br(ate):'hoje'):'todas as datas'));
   if(sup&&$('#fOp').value)p.push('Operador: '+$('#fOp').selectedOptions[0].text);
-  if($('#fSt').value)p.push('Status: '+$('#fSt').value);if($('#fBc').value)p.push('Banco: '+$('#fBc').value);
+  if($('#fSt').value)p.push('Status: '+$('#fSt').value);if($('#fBc').value)p.push('Banco: '+$('#fBc').value);if($('#fFi').value)p.push('Filial: '+$('#fFi').selectedOptions[0].text);
   if($('#fQ').value.trim())p.push('Busca: '+$('#fQ').value.trim());
   p.push('Gerado em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' por '+me.nome);return p.join('   ·   ');
 }
@@ -427,7 +495,7 @@ $('#bExp').onclick=async()=>{
 };
 
 /* Importar */
-const MAP={NOME:'nome',CLIENTE:'nome',CPF:'cpf',CONVENIO:'convenio',PRODUTO:'produto',BANCO:'banco',DATA:'data','DATA SOLICITACAO':'data','DATA DA SOLICITACAO':'data',STATUS:'status',VALOR:'valor','VALOR SALDO':'valor',SALDO:'valor',RETORNO:'retorno','DATA RETORNO':'retorno','DATA DO RETORNO':'retorno',PROTOCOLO:'protocolo',OBS:'obs',OBSERVACAO:'obs',OBSERVACOES:'obs'};
+const MAP={FILIAL:'filial',UNIDADE:'filial','NOMENCLATURA FILIAL':'filial',NOME:'nome',CLIENTE:'nome',CPF:'cpf',CONVENIO:'convenio',PRODUTO:'produto',BANCO:'banco',DATA:'data','DATA SOLICITACAO':'data','DATA DA SOLICITACAO':'data',STATUS:'status',VALOR:'valor','VALOR SALDO':'valor',SALDO:'valor',RETORNO:'retorno','DATA RETORNO':'retorno','DATA DO RETORNO':'retorno',PROTOCOLO:'protocolo',OBS:'obs',OBSERVACAO:'obs',OBSERVACOES:'obs'};
 const toIso=v=>{if(v instanceof Date&&!isNaN(v))return iso(v);const s=String(v??'').trim();let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m)return (m[3].length===2?'20'+m[3]:m[3])+'-'+pad(m[2])+'-'+pad(m[1]);m=s.match(/^\d{4}-\d{2}-\d{2}/);return m?m[0]:null};
 $('#bImp').onclick=()=>{if(!window.XLSX){toast('Carregando o leitor de Excel, tente de novo em instantes.');return}$('#file').value='';$('#file').click()};
 $('#file').onchange=async e=>{
@@ -462,7 +530,7 @@ function pintarRetorno(){
   const nA=ret.clientes.filter(c=>c.alvo).length,nN=ret.clientes.length-nA;
   $('#rInfo').innerHTML=`<strong>${esc(ret.arquivo)}</strong> · ${ret.clientes.length} CPF(s): <strong>${nA}</strong> já estão no sistema e serão atualizados; <strong>${nN}</strong> não estão${novos?' e serão criados':' e serão ignorados'}.`;
   $('#rTb').innerHTML=`<thead><tr><th>Cliente</th><th>No sistema</th><th style="text-align:right">M Fácil hoje</th><th style="text-align:right">Benefício hoje</th><th style="text-align:right">Outros hoje</th><th style="text-align:right">Total hoje</th><th style="text-align:right">Total no vencimento</th></tr></thead><tbody>
-    ${ret.clientes.map(c=>`<tr${!c.alvo&&!novos?' style="opacity:.45"':''}><td><strong>${esc(c.nome)}</strong><span class="sub" style="display:block">${esc(c.cpf)}${c.situacao&&c.situacao!=='ATIVO'?' · '+esc(c.situacao):''}</span></td>
+    ${ret.clientes.map(c=>`<tr${!c.alvo&&!novos?' style="opacity:.45"':''}><td><strong>${esc(c.nome)}</strong><span class="sub" style="display:block">${esc(c.cpf)}${c.situacao&&c.situacao!=='ATIVO'?' · '+esc(c.situacao):''}</span>${(()=>{const ms=Lib.porMatricula(c.contratos);return ms.length>1?`<span class="sub" style="display:block">${ms.length} matrículas: ${ms.map(m=>esc(m.matricula)+' '+esc(money(m.hoje))).join(' · ')}</span>`:ms.length?`<span class="sub" style="display:block">Matrícula ${esc(ms[0].matricula)}</span>`:''})()}</td>
       <td>${c.alvo?`Atualiza (${esc(br(c.alvo.data_solicitacao))} · ${esc(c.alvo.status)})`:(novos?'<strong>Nova</strong>':'Ignorado')}</td>
       <td class="num">${M(c.mf_hoje)}</td><td class="num">${M(c.bn_hoje)}</td><td class="num">${M(c.ou_hoje)}</td><td class="num"><strong>${M(c.total_hoje)}</strong></td><td class="num">${M(c.total_futuro)}</td></tr>`).join('')}
     <tr><td colspan="2"><strong>TOTAL (${lista.length})</strong></td><td class="num"><strong>${M(T.MF.hoje)}</strong></td><td class="num"><strong>${M(T.BN.hoje)}</strong></td><td class="num"><strong>${M(T.OU.hoje)}</strong></td><td class="num"><strong>${M(T.hoje)}</strong></td><td class="num"><strong>${M(T.futuro)}</strong></td></tr></tbody>`;
@@ -479,7 +547,7 @@ $('#rGo').onclick=async()=>{
     const semSaldo=!c.contratos.length&&c.situacao?c.situacao:'';
     let q;
     if(c.alvo){if(semSaldo&&!String(c.alvo.obs||'').includes(semSaldo))d.obs=[c.alvo.obs,semSaldo].filter(Boolean).join(' · ');q=sb.from('solicitacoes').update(d).eq('id',c.alvo.id)}
-    else{Object.assign(d,{nome:c.nome,cpf:c.cpf,convenio:c.convenio,banco:'MASTER',produto:c.categorias.map(k=>Lib.CATS[k].nome).join(' + ')||null,data_solicitacao:dt,operador_id:op,obs:semSaldo||null});q=sb.from('solicitacoes').insert(d)}
+    else{Object.assign(d,{nome:c.nome,cpf:c.cpf,convenio:c.convenio,banco:'MASTER',produto:c.categorias.map(k=>Lib.CATS[k].nome).join(' + ')||null,data_solicitacao:dt,operador_id:op,filial:geral?($('#rFi').value.trim().toUpperCase()||null):(me.filial||null),obs:semSaldo||null});q=sb.from('solicitacoes').insert(d)}
     const {error}=await q;
     if(error){$('#rMsg').textContent=(/column|coluna|schema cache/i.test(error.message)?'O banco ainda não tem as colunas novas. Rode o arquivo schema.sql no Supabase (SQL Editor) e tente de novo. ':'')+`Parou em ${ok} de ${todo.length}: ${error.message}`;b.disabled=false;load();return}
     ok++;if(!c.alvo)cri++;$('#rMsg').textContent=`Aplicando… ${ok} de ${todo.length}`;
@@ -489,7 +557,8 @@ $('#rGo').onclick=async()=>{
 $('#iGo').onclick=async()=>{
   const b=$('#iGo');b.disabled=true;
   const opId=sup?($('#iOp').value===NONE?null:$('#iOp').value):me.id;
-  const list=pending.map(p=>{const d={nome:norm(p.nome),cpf:cpfFmt(p.cpf),convenio:String(p.convenio||'').trim()||null,produto:String(p.produto||'').trim()||null,banco:String(p.banco||'').trim()||null,
+  const fiP=geral?($('#iFi').value.trim().toUpperCase()||null):(me.filial||null);
+  const list=pending.map(p=>{const d={nome:norm(p.nome),cpf:cpfFmt(p.cpf),filial:geral?(String(p.filial||'').trim().toUpperCase()||fiP):fiP,convenio:String(p.convenio||'').trim()||null,produto:String(p.produto||'').trim()||null,banco:String(p.banco||'').trim()||null,
     data_solicitacao:toIso(p.data)||$('#iDt').value||today(),protocolo:String(p.protocolo||'')||null,obs:String(p.obs||'')||null,operador_id:opId};
     if(sup){d.status=ST.find(s=>norm(s)===norm(p.status))||'Solicitado';d.data_retorno=toIso(p.retorno);d.valor=parseVal(p.valor)}return d});
   let ok=0;for(let i=0;i<list.length;i+=200){const {error}=await sb.from('solicitacoes').insert(list.slice(i,i+200));

@@ -53,9 +53,16 @@ O sistema reconhece sozinho e mostra uma prévia antes de gravar:
 - Acha a solicitação pelo **CPF** e atualiza. CPF que não está no sistema vira solicitação nova (dá para desmarcar).
 - Só o supervisor aplica o retorno.
 
-**Exportar Excel** gera 3 abas: **Resumo** (saldo por produto e por dia de retorno, hoje × vencimento), **Solicitações** (uma linha por cliente, com M Fácil, Benefício e Total separados) e **Contratos** (uma linha por contrato).
+**Exportar Excel** gera 4 abas: **Resumo** (saldo por produto, por dia de retorno e por filial, hoje × vencimento), **Solicitações** (uma linha por cliente, com M Fácil, Benefício e Total separados), **Por matrícula** (uma linha por matrícula do cliente) e **Contratos** (uma linha por contrato).
 
-> Atualização de 03/12/2026: rode o `schema.sql` de novo no Supabase (*SQL Editor > New query > Run*). Ele só acrescenta as colunas novas, não apaga nada.
+## Filiais
+
+- Cada usuário tem uma **filial** (tela *Operadores*, coluna Filial). Só o **supervisor geral** (supervisor sem filial) muda filial e papel.
+- **Supervisor de filial** vê, atualiza e exclui só as solicitações da filial dele. **Supervisor geral** vê todas.
+- **Operador** vê só as próprias solicitações; a filial dele é gravada sozinha em tudo que ele cria.
+- Exclusão: marque as solicitações e use **Excluir selecionadas**, ou **Excluir todas do filtro** (pede para digitar EXCLUIR). Tudo fica no histórico.
+
+> Atualização de 03/12/2026 (já aplicada): rode o `schema.sql` de novo no Supabase (*SQL Editor > New query > Run*). Ele só acrescenta as colunas novas, não apaga nada.
 
 ## Bom saber
 

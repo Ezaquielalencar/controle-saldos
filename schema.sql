@@ -33,6 +33,37 @@ create or replace function public.eh_supervisor() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.perfis where id = auth.uid() and papel = 'supervisor' and ativo);
 $$;
+-- Filial de quem está logado (vazio = supervisor GERAL, vê todas as filiais).
+alter table public.perfis add column if not exists filial text;
+create or replace function public.minha_filial() returns text
+language sql stable security definer set search_path = public as $$
+  select filial from public.perfis where id = auth.uid();
+$$;
+create or replace function public.eh_geral() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfis where id = auth.uid() and papel = 'supervisor' and ativo and coalesce(filial,'') = '');
+$$;
+-- Supervisor enxerga a filial f? (geral: todas; de filial: só a dele)
+create or replace function public.ve_filial(f text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfis where id = auth.uid() and papel = 'supervisor' and ativo
+                 and (coalesce(filial,'') = '' or filial = f));
+$$;
+
+-- Só o supervisor GERAL muda papel e filial de alguém (ninguém se promove sozinho).
+create or replace function public.proteger_perfil() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.eh_geral() then
+    new.papel := old.papel; new.filial := old.filial;
+  end if;
+  new.filial := nullif(upper(trim(new.filial)), '');
+  return new;
+end $$;
+drop trigger if exists proteger_perfil on public.perfis;
+create trigger proteger_perfil before update on public.perfis
+  for each row execute function public.proteger_perfil();
+
 create or replace function public.eh_ativo() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.perfis where id = auth.uid() and ativo);
@@ -70,6 +101,7 @@ alter table public.solicitacoes add column if not exists ou_futuro       numeric
 alter table public.solicitacoes add column if not exists data_projecao   date;
 alter table public.solicitacoes add column if not exists retorno_arquivo text;
 alter table public.solicitacoes add column if not exists contratos       jsonb;
+alter table public.solicitacoes add column if not exists filial          text;   -- nomenclatura da filial / unidade
 create index if not exists solicitacoes_operador on public.solicitacoes(operador_id);
 create index if not exists solicitacoes_data on public.solicitacoes(data_solicitacao);
 
@@ -93,6 +125,11 @@ begin
       new.retorno_arquivo := old.retorno_arquivo; new.contratos := old.contratos;
     end if;
   end if;
+  -- quem não é geral só grava na própria filial
+  if not public.eh_geral() then
+    new.filial := public.minha_filial();
+  end if;
+  new.filial := nullif(upper(trim(new.filial)), '');
   new.atualizado_em := now();
   new.atualizado_por := auth.uid();
   return new;
@@ -113,6 +150,7 @@ create table if not exists public.historico (
   valor           numeric(14,2),
   detalhe         text
 );
+alter table public.historico add column if not exists filial text;
 create index if not exists historico_sol on public.historico(solicitacao_id);
 
 create or replace function public.registrar_historico() returns trigger
@@ -120,20 +158,21 @@ language plpgsql security definer set search_path = public as $$
 declare d text := '';
 begin
   if tg_op = 'INSERT' then
-    insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor)
-    values (new.id, new.operador_id, auth.uid(), 'Criada', new.status, new.valor);
+    insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor, filial)
+    values (new.id, new.operador_id, auth.uid(), 'Criada', new.status, new.valor, new.filial);
   elsif tg_op = 'UPDATE' then
     if new.status is distinct from old.status then d := d || 'Status: ' || old.status || ' → ' || new.status || '. '; end if;
     if new.valor is distinct from old.valor then d := d || 'Saldo: ' || coalesce(old.valor::text,'—') || ' → ' || coalesce(new.valor::text,'—') || '. '; end if;
     if new.operador_id is distinct from old.operador_id then d := d || 'Operador alterado. '; end if;
+    if new.filial is distinct from old.filial then d := d || 'Filial: ' || coalesce(old.filial,'—') || ' → ' || coalesce(new.filial,'—') || '. '; end if;
     if new.obs is distinct from old.obs then d := d || 'Observação alterada. '; end if;
     if new.retorno_arquivo is distinct from old.retorno_arquivo and new.retorno_arquivo is not null then d := d || 'Retorno importado: ' || new.retorno_arquivo || '. '; end if;
     if d = '' then d := 'Dados do cliente alterados.'; end if;
-    insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor, detalhe)
-    values (new.id, new.operador_id, auth.uid(), 'Atualizada', new.status, new.valor, trim(d));
+    insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor, detalhe, filial)
+    values (new.id, new.operador_id, auth.uid(), 'Atualizada', new.status, new.valor, trim(d), new.filial);
   else
-    insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor, detalhe)
-    values (old.id, old.operador_id, auth.uid(), 'Excluída', old.status, old.valor, old.nome || ' · ' || old.cpf);
+    insert into public.historico(solicitacao_id, operador_id, quem, acao, status, valor, detalhe, filial)
+    values (old.id, old.operador_id, auth.uid(), 'Excluída', old.status, old.valor, old.nome || ' · ' || old.cpf, old.filial);
   end if;
   return null;
 end $$;
@@ -148,28 +187,29 @@ alter table public.historico    enable row level security;
 
 drop policy if exists perfis_ler on public.perfis;
 create policy perfis_ler on public.perfis for select to authenticated
-  using (id = auth.uid() or public.eh_supervisor());
+  using (id = auth.uid() or public.eh_geral() or (public.eh_supervisor() and filial = public.minha_filial()));
 drop policy if exists perfis_editar on public.perfis;
 create policy perfis_editar on public.perfis for update to authenticated
-  using (public.eh_supervisor()) with check (public.eh_supervisor());
+  using (public.eh_geral() or (public.eh_supervisor() and filial = public.minha_filial()))
+  with check (public.eh_geral() or (public.eh_supervisor() and filial = public.minha_filial()));
 
 drop policy if exists sol_ler on public.solicitacoes;
 create policy sol_ler on public.solicitacoes for select to authenticated
-  using (public.eh_supervisor() or (operador_id = auth.uid() and public.eh_ativo()));
+  using (public.ve_filial(filial) or (operador_id = auth.uid() and public.eh_ativo()));
 drop policy if exists sol_criar on public.solicitacoes;
 create policy sol_criar on public.solicitacoes for insert to authenticated
-  with check (public.eh_supervisor() or (operador_id = auth.uid() and public.eh_ativo()));
+  with check (public.ve_filial(filial) or (operador_id = auth.uid() and public.eh_ativo()));
 drop policy if exists sol_editar on public.solicitacoes;
 create policy sol_editar on public.solicitacoes for update to authenticated
-  using (public.eh_supervisor() or (operador_id = auth.uid() and public.eh_ativo()))
-  with check (public.eh_supervisor() or operador_id = auth.uid());
+  using (public.ve_filial(filial) or (operador_id = auth.uid() and public.eh_ativo()))
+  with check (public.ve_filial(filial) or operador_id = auth.uid());
 drop policy if exists sol_excluir on public.solicitacoes;
 create policy sol_excluir on public.solicitacoes for delete to authenticated
-  using (public.eh_supervisor());
+  using (public.ve_filial(filial));
 
 drop policy if exists hist_ler on public.historico;
 create policy hist_ler on public.historico for select to authenticated
-  using (public.eh_supervisor() or (operador_id = auth.uid() and public.eh_ativo()));
+  using (public.ve_filial(filial) or (operador_id = auth.uid() and public.eh_ativo()));
 -- Ninguém grava ou apaga histórico direto: só o gatilho acima.
 
 -- Permissões de tabela (as regras acima decidem quais linhas cada um vê).
@@ -177,13 +217,13 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.solicitacoes to authenticated;
 grant select, update on public.perfis to authenticated;
 grant select on public.historico to authenticated;
-grant execute on function public.eh_supervisor(), public.eh_ativo() to authenticated;
+grant execute on function public.eh_supervisor(), public.eh_ativo(), public.eh_geral(), public.minha_filial(), public.ve_filial(text) to authenticated;
 
 -- Ninguém sem login acessa nada.
 revoke all on public.perfis, public.solicitacoes, public.historico from anon;
 revoke insert, update, delete on public.historico from authenticated;
 revoke insert, delete on public.perfis from authenticated;
-revoke execute on function public.eh_supervisor(), public.eh_ativo() from anon;
+revoke execute on function public.eh_supervisor(), public.eh_ativo(), public.eh_geral(), public.minha_filial(), public.ve_filial(text) from anon;
 
 -- 5. Atualização ao vivo ---------------------------------------------------
 do $$ begin
