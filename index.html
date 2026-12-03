@@ -91,7 +91,11 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .brk{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .brk table{font-size:14px}.brk th,.brk td{padding:6px 10px}
 .brk .t-MF td:first-child{border-left:4px solid #9ed36a}.brk .t-BN td:first-child{border-left:4px solid #7fb8ec}.brk .t-OU td:first-child{border-left:4px solid #b5b5b5}
-.ck{width:36px}.ck input{width:20px;height:20px;min-height:auto;margin:0;cursor:pointer}
+.ck{width:36px}
+th.r{text-align:right}
+td.cli{min-width:170px}td.cp{min-width:140px;max-width:240px;font-size:14px}
+table.stack td{padding:8px 6px}
+.wrap{max-width:1400px}.ck input{width:20px;height:20px;min-height:auto;margin:0;cursor:pointer}
 tr.selr td{background:light-dark(#fff3f0,#2a1714)}
 button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a2a22)}button.del:disabled{opacity:.45;cursor:default}
 .fil{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--soft);border:1px solid var(--line);font-size:13px;font-weight:600;white-space:nowrap}
@@ -152,7 +156,7 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
       <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
     </div>
   </div>
-  <div class="scroll"><table class="stack"><thead><tr><th class="sup-only ck"><input type="checkbox" id="ckAll" aria-label="Marcar todas"></th><th>Data</th><th>Filial</th><th>Cliente</th><th>Convênio</th><th>Produto</th><th>Banco</th><th>Operador</th><th>Status</th><th>Saldo hoje</th><th>Retorno</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="scroll"><table class="stack"><thead><tr><th class="sup-only ck"><input type="checkbox" id="ckAll" aria-label="Marcar todas"></th><th>Data</th><th>Cliente</th><th>Convênio / Produto</th><th>Operador</th><th>Status</th><th class="r">Saldo hoje</th><th>Retorno</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
   <div class="empty" id="empty">Carregando solicitações…</div>
 </div></section>
 
@@ -358,10 +362,9 @@ function render(){
   for(const id of [...sel])if(!f.some(r=>r.id===id))sel.delete(id);
   $('#tb').innerHTML=f.map(r=>{const d=r.status==='Solicitado'?days(r.data_solicitacao):0;return `<tr${sel.has(r.id)?' class="selr"':''}>
     ${sup?`<td class="ck"><input type="checkbox" data-ck="${esc(r.id)}"${sel.has(r.id)?' checked':''} aria-label="Selecionar ${esc(r.nome)}"></td>`:''}
-    <td class="nw">${esc(br(r.data_solicitacao))}${d>5?`<span class="late">${d} dias sem retorno</span>`:''}</td>
-    <td>${r.filial?`<span class="fil">${esc(r.filial)}</span>`:''}</td>
-    <td><strong>${esc(r.nome)}</strong><span class="sub" style="display:block">${esc(r.cpf)}</span></td>
-    <td>${esc(r.convenio)}</td><td>${esc(r.produto)}</td><td>${esc(r.banco)}</td><td>${esc(opName(r.operador_id))}</td>
+    <td class="nw">${esc(br(r.data_solicitacao))}${d>5?`<span class="late">${d} dias sem retorno</span>`:''}${r.filial?`<span class="fil" style="display:table;margin-top:4px">${esc(r.filial)}</span>`:''}</td>
+    <td class="cli"><strong>${esc(r.nome)}</strong><span class="sub" style="display:block">${esc(r.cpf)}</span></td>
+    <td class="cp">${esc(r.convenio)}<span class="sub" style="display:block">${esc([r.produto,r.banco].filter(Boolean).join(' · '))}</span></td><td>${esc(opName(r.operador_id))}</td>
     <td><span class="tag s-${ST.includes(r.status)?r.status:'Cancelado'}">${esc(r.status)}</span></td>
     <td class="num">${esc(money(r.valor))}${splitHtml(r)}</td><td class="nw">${esc(br(r.data_retorno))}${r.data_projecao?`<span class="split fut">Venc. ${esc(br(r.data_projecao))}</span>`:''}</td>
     <td><button class="sm" data-ed="${esc(r.id)}" type="button">${sup?'Atualizar':'Abrir'}</button></td></tr>`}).join('');
