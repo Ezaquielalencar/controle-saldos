@@ -146,9 +146,9 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
   <div class="kpis money" id="kpis2"></div>
 </div></header>
 
-<section class="band" style="padding-bottom:0"><div class="wrap">
+<section class="band sup-only" style="padding-bottom:0"><div class="wrap">
   <div class="ups">
-    <label class="up" id="upPed"><input type="file" id="fPed" accept=".xlsx,.xls,.csv">
+    <label class="up sup-only" id="upPed"><input type="file" id="fPed" accept=".xlsx,.xls,.csv">
       <span class="n1">1</span><span><b>Planilha de PEDIDO de saldo</b><span class="note">Clique ou arraste aqui a planilha com os clientes que você está pedindo o saldo.</span></span></label>
     <label class="up sup-only" id="upRet"><input type="file" id="fRet" accept=".xlsx,.xls,.csv">
       <span class="n1">2</span><span><b>Planilha de RETORNO de saldo</b><span class="note">Clique ou arraste aqui a planilha que volta com os saldos. O sistema lê pelo CPF e só traz quem foi pedido.</span></span></label>
@@ -409,7 +409,7 @@ function render(){
     <td><button class="sm" data-ed="${esc(r.id)}" type="button">${sup?'Atualizar':'Abrir'}</button></td></tr>`}).join('');
   pintarSel(f);
   $('#empty').style.display=f.length?'none':'block';
-  if(!f.length&&loaded)$('#empty').textContent=rows.length?'Nenhuma solicitação com esses filtros.':'Nenhuma solicitação ainda. Use “Nova solicitação” ou importe uma planilha.';
+  if(!f.length&&loaded)$('#empty').textContent=rows.length?'Nenhuma solicitação com esses filtros.':(sup?'Nenhuma solicitação ainda. Use “Nova solicitação” ou anexe a planilha de pedido.':'Nenhuma solicitação ainda. Use “Nova solicitação” para cadastrar um cliente.');
 }
 function splitHtml(r){
   if(r.mf_hoje==null&&r.bn_hoje==null&&r.ou_hoje==null)return'';
@@ -571,7 +571,7 @@ $('#bExp').onclick=async()=>{
 const MAP={FILIAL:'filial',UNIDADE:'filial','NOMENCLATURA FILIAL':'filial',NOME:'nome',CLIENTE:'nome',CPF:'cpf',CONVENIO:'convenio',PRODUTO:'produto',BANCO:'banco',DATA:'data','DATA SOLICITACAO':'data','DATA DA SOLICITACAO':'data',STATUS:'status',VALOR:'valor','VALOR SALDO':'valor',SALDO:'valor',RETORNO:'retorno','DATA RETORNO':'retorno','DATA DO RETORNO':'retorno',PROTOCOLO:'protocolo',OBS:'obs',OBSERVACAO:'obs',OBSERVACOES:'obs'};
 const toIso=v=>{if(v instanceof Date&&!isNaN(v))return iso(v);const s=String(v??'').trim();let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m)return (m[3].length===2?'20'+m[3]:m[3])+'-'+pad(m[2])+'-'+pad(m[1]);m=s.match(/^\d{4}-\d{2}-\d{2}/);return m?m[0]:null};
 async function lerArquivo(f,tipo){
-  if(!f)return;if(!window.XLSX){toast('Carregando o leitor de Excel, tente de novo em instantes.');return}
+  if(!f)return;if(!sup){toast('Planilha é só para supervisor. Cadastre um cliente por vez em “Nova solicitação”.');return}if(!window.XLSX){toast('Carregando o leitor de Excel, tente de novo em instantes.');return}
   try{const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
     const eRet=Lib.ehRetorno(XLSX,wb);
     if(tipo==='ret'){if(!eRet){toast('Essa não é a planilha de retorno (não tem a coluna VP Hoje). Para pedido, use o campo 1.');return}return abrirRetorno(Lib.lerRetorno(XLSX,wb,f.name))}
