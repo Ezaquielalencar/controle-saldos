@@ -91,6 +91,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .brk{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .brk table{font-size:14px}.brk th,.brk td{padding:6px 10px}
 .brk .t-MF td:first-child{border-left:4px solid #9ed36a}.brk .t-BN td:first-child{border-left:4px solid #7fb8ec}.brk .t-OU td:first-child{border-left:4px solid #b5b5b5}
+tr.ceo td{background:light-dark(#f3f9e6,#16231a)}
 .ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:22px 0 18px}
 .up{position:relative;display:flex;flex-direction:row;align-items:center;gap:14px;padding:16px 18px;border:2px dashed var(--line);border-radius:12px;cursor:pointer;background:var(--soft);font-weight:400}
 .up:hover,.up.drag{border-color:var(--g);background:light-dark(#eef6f2,#16231f)}
@@ -175,7 +176,7 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
 </div></section>
 
 <section class="band sup-only" style="padding-top:0"><div class="wrap">
-  <div class="head"><h2>Operadores</h2><div class="row"><span class="note">Crie usuários, ajuste nome e filial, redefina senha e bloqueie o acesso.</span><button class="pri sm" id="bNovoOp" type="button">+ Novo operador</button></div></div>
+  <div class="head"><h2>Operadores</h2><div class="row"><span class="note">Crie, ajuste, redefina senha, bloqueie ou exclua usuários.</span><button class="pri sm" id="bNovoOp" type="button">+ Novo operador</button></div></div>
   <div class="scroll"><table class="stack opsT"><thead><tr><th>Usuário</th><th>Nome</th><th>Filial</th><th>Papel</th><th>Acesso</th><th></th></tr></thead><tbody id="opsB"></tbody></table></div>
 </div></section>
 </div>
@@ -251,6 +252,12 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
   <div class="df"><div class="msg err" id="nM"></div><button class="pri">Criar usuário</button></div>
 </form></dialog>
 
+<dialog id="dExcOp"><div>
+  <div class="dh"><h2>Excluir usuário</h2><button type="button" class="sm" id="oX">Fechar</button></div>
+  <div class="db"><p class="full" id="oInfo" style="margin:0"></p><p class="full note" style="margin:0">Isso não pode ser desfeito. Se for só por um tempo, use “Bloquear”.</p></div>
+  <div class="df"><div class="msg err" id="oM"></div><div class="row"><button type="button" id="oC">Cancelar</button><button class="pri" id="oGo" type="button">Excluir usuário</button></div></div>
+</div></dialog>
+
 <dialog id="dSen"><form id="sF">
   <div class="dh"><h2 id="sT">Nova senha</h2><button type="button" class="sm" id="sX">Fechar</button></div>
   <div class="db"><label class="full">Nova senha (padrão Mm@2026)<span class="row" style="gap:6px;flex-wrap:nowrap"><input id="sN" required minlength="6" autocomplete="off" style="flex:1"><button type="button" class="sm" id="sG">Gerar</button></span></label>
@@ -317,7 +324,7 @@ async function enter(u){
   document.querySelectorAll('.geral-only').forEach(x=>x.hidden=!geral);
   document.querySelectorAll('.sup').forEach(x=>x.disabled=!sup);
   F.filial.disabled=!geral;
-  $('#sub').textContent=geral?`Supervisor geral ${me.nome} · você vê todas as filiais`
+  $('#sub').textContent=me.cargo?`${me.cargo} ${me.nome} · você vê todas as filiais`:geral?`Supervisor geral ${me.nome} · você vê todas as filiais`
     :sup?`Supervisor ${me.nome} · Filial ${me.filial} · você vê só as solicitações da sua filial`
     :`Operador ${me.nome}${me.filial?' · Filial '+me.filial:''} · você vê só as suas solicitações`;
   $('#vLogin').hidden=true;$('#vApp').hidden=false;
@@ -385,10 +392,10 @@ function render(){
     $('#board').innerHTML=list.length?list.map(([k,o])=>`<button class="op" data-op="${esc(k)}" type="button"><span class="nm">${esc(opName(k===NONE?null:k))}</span>
       <span class="bar" style="width:${o.n?Math.max(8,o.n/max*100):0}%">${ST.filter(s=>o.s[s]).map(s=>`<i class="s-${s}" style="width:${o.s[s]/o.n*100}%" title="${s}: ${o.s[s]}"></i>`).join('')}</span>
       <span class="n"><strong>${o.n}</strong> · ${o.s.Solicitado||0} aguardando${o.v?' · '+esc(money(o.v)):''}</span></button>`).join(''):'<p class="note">Nenhum operador cadastrado ainda.</p>';
-    $('#opsB').innerHTML=perfis.map(p=>`<tr><td>${esc(p.usuario)}</td><td><input data-nm="${esc(p.id)}" value="${esc(p.nome)}" maxlength="60"></td>
-      <td>${geral&&p.id!==me.id?`<input data-fi="${esc(p.id)}" value="${esc(p.filial||'')}" list="lFil" placeholder="${p.papel==='supervisor'?'Vazio = geral':'Sem filial'}" maxlength="40">`:(p.id===me.id&&geral?'<span class="note">Geral (todas)</span>':esc(p.filial||''))}</td>
-      <td>${geral&&p.id!==me.id?`<select data-pp="${esc(p.id)}"><option value="operador"${p.papel==='operador'?' selected':''}>Operador</option><option value="supervisor"${p.papel==='supervisor'?' selected':''}>Supervisor</option></select>`:(p.papel==='supervisor'?(p.filial?'Supervisor':'Supervisor geral'):'Operador')}</td><td>${p.ativo?'Liberado':'<strong style="color:var(--cor)">Bloqueado</strong>'}</td>
-      <td class="nw">${p.id===me.id?'':`${geral||p.papel==='operador'?`<button class="sm" data-pw="${esc(p.id)}" type="button">Nova senha</button> `:''}<button class="sm" data-tg="${esc(p.id)}" type="button">${p.ativo?'Bloquear':'Liberar'}</button>`}</td></tr>`).join('');
+    $('#opsB').innerHTML=perfis.slice().sort((a,b)=>(b.cargo?1:0)-(a.cargo?1:0)).map(p=>{const ceo=p.cargo==='CEO',outro=p.id!==me.id,edita=geral&&outro&&!ceo;return `<tr${ceo?' class="ceo"':''}><td>${esc(p.usuario)}</td><td><input data-nm="${esc(p.id)}" value="${esc(p.nome)}" maxlength="60"></td>
+      <td>${edita?`<input data-fi="${esc(p.id)}" value="${esc(p.filial||'')}" list="lFil" placeholder="${p.papel==='supervisor'?'Vazio = geral':'Sem filial'}" maxlength="40">`:(!p.filial&&p.papel==='supervisor'?'<span class="note">Geral (todas)</span>':esc(p.filial||''))}</td>
+      <td>${edita?`<select data-pp="${esc(p.id)}"><option value="operador"${p.papel==='operador'?' selected':''}>Operador</option><option value="supervisor"${p.papel==='supervisor'?' selected':''}>Supervisor</option></select>`:(p.cargo?`<strong>${esc(p.cargo)}</strong>`:p.papel==='supervisor'?(p.filial?'Supervisor':'Supervisor geral'):'Operador')}</td><td>${p.ativo?'Liberado':'<strong style="color:var(--cor)">Bloqueado</strong>'}</td>
+      <td class="nw">${!outro||ceo?'':`${geral||p.papel==='operador'?`<button class="sm" data-pw="${esc(p.id)}" type="button">Nova senha</button> `:''}<button class="sm" data-tg="${esc(p.id)}" type="button">${p.ativo?'Bloquear':'Liberar'}</button> <button class="sm del" data-xo="${esc(p.id)}" type="button">Excluir</button>`}</td></tr>`}).join('');
   }
   $('#tt').textContent=`Solicitações (${f.length})`;
   for(const id of [...sel])if(!f.some(r=>r.id===id))sel.delete(id);
@@ -419,13 +426,17 @@ $('#opsB').addEventListener('change',async e=>{
   const i=e.target.closest('[data-nm]');if(!i)return;const nome=i.value.trim().toUpperCase();if(!nome)return;
   const {error}=await sb.from('perfis').update({nome}).eq('id',i.dataset.nm);toast(error?'Não foi possível salvar o nome.':'Nome atualizado');load()});
 $('#opsB').addEventListener('click',async e=>{
+  const xo=e.target.closest('[data-xo]');
+  if(xo){const p=perfis.find(x=>x.id===xo.dataset.xo);xoAlvo=p;const n=rows.filter(r=>r.operador_id===p.id).length;
+    $('#oInfo').innerHTML=`Excluir o usuário <strong>${esc(p.usuario)}</strong> (${esc(p.nome)})?<br>Ele não consegue mais entrar no sistema.`+(n?`<br>As <strong>${n}</strong> solicitação(ões) dele continuam no sistema, sem operador, com o nome dele anotado na observação.`:'');
+    $('#oM').textContent='';$('#oGo').disabled=false;$('#dExcOp').showModal();return}
   const pw=e.target.closest('[data-pw]');
   if(pw){const p=perfis.find(x=>x.id===pw.dataset.pw);pwAlvo=p;$('#sT').textContent='Nova senha · '+p.usuario;$('#sN').value=SENHA_PADRAO;$('#sM').textContent='';$('#dSen').showModal();return}
   const b=e.target.closest('[data-tg]');if(!b)return;const p=perfis.find(x=>x.id===b.dataset.tg);
   const {error}=await sb.from('perfis').update({ativo:!p.ativo}).eq('id',p.id);toast(error?'Não foi possível alterar.':p.ativo?'Acesso bloqueado':'Acesso liberado');load()});
 
 /* Novo operador / nova senha */
-let pwAlvo=null;const SENHA_PADRAO='Mm@2026';
+let pwAlvo=null,xoAlvo=null;const SENHA_PADRAO='Mm@2026';
 const gerarSenha=()=>{const a='abcdefghjkmnpqrstuvwxyz',A='ABCDEFGHJKMNPQRSTUVWXYZ',n='23456789',r=new Uint32Array(8);crypto.getRandomValues(r);
   const all=a+A+n;let s=A[r[0]%A.length]+a[r[1]%a.length]+n[r[2]%n.length];for(let i=3;i<8;i++)s+=all[r[i]%all.length];return s};
 const copiar=t=>{try{navigator.clipboard.writeText(t)}catch(e){}};
@@ -437,6 +448,11 @@ $('#nF').onsubmit=async e=>{e.preventDefault();const u=$('#nU').value.trim().toL
   if(error){$('#nM').textContent=error.message;return}
   $('#dNovoOp').close();copiar(`Usuário: ${u}\nSenha: ${sn}\nSite: ${location.href.split('#')[0]}`);
   toast(`Usuário ${u} criado. Usuário e senha copiados para enviar.`);load()};
+$('#oX').onclick=$('#oC').onclick=()=>$('#dExcOp').close();
+$('#oGo').onclick=async()=>{const b=$('#oGo');b.disabled=true;
+  const {error}=await sb.rpc('excluir_usuario',{p_id:xoAlvo.id});
+  if(error){$('#oM').textContent=error.message;b.disabled=false;return}
+  $('#dExcOp').close();toast(`Usuário ${xoAlvo.usuario} excluído`);load()};
 $('#sX').onclick=()=>$('#dSen').close();$('#sG').onclick=()=>$('#sN').value=gerarSenha();
 $('#sF').onsubmit=async e=>{e.preventDefault();const sn=$('#sN').value;
   const {error}=await sb.rpc('redefinir_senha',{p_id:pwAlvo.id,p_senha:sn});

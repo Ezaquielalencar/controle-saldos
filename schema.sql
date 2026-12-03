@@ -289,6 +289,7 @@ begin
   if length(coalesce(p_senha,'')) < 6 then raise exception 'A senha precisa ter pelo menos 6 caracteres.'; end if;
   select * into alvo from public.perfis where id = p_id;
   if not found then raise exception 'Usuário não encontrado.'; end if;
+  if alvo.cargo = 'CEO' and p_id <> auth.uid() then raise exception 'A senha do CEO só pode ser trocada por ele mesmo.'; end if;
   -- supervisor de filial só redefine operador da própria filial
   if not public.eh_geral() and (alvo.papel <> 'operador' or alvo.filial is distinct from public.minha_filial()) then
     raise exception 'Você só pode redefinir a senha de operadores da sua filial.';
@@ -298,5 +299,53 @@ end $$;
 
 revoke execute on function public.criar_usuario(text,text,text,text,text), public.redefinir_senha(uuid,text) from public, anon;
 grant execute on function public.criar_usuario(text,text,text,text,text), public.redefinir_senha(uuid,text) to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- 7. Cargo (ex.: CEO) e exclusão de usuário pelo site -----------------------
+alter table public.perfis add column if not exists cargo text;  -- rótulo exibido (ex.: CEO); vazio = papel normal
+
+-- CEO é intocável pelo site: ninguém muda papel, filial, acesso ou cargo dele.
+create or replace function public.proteger_perfil() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null then
+    if old.cargo = 'CEO' and new.id <> auth.uid() then
+      new.papel := old.papel; new.filial := old.filial; new.ativo := old.ativo;
+    end if;
+    if new.cargo is distinct from old.cargo then new.cargo := old.cargo; end if;
+    if coalesce(current_setting('app.criando_usuario', true), '') <> '1'
+       and (not public.eh_geral() or new.id = auth.uid()) then
+      new.papel := old.papel; new.filial := old.filial;
+    end if;
+  end if;
+  new.filial := nullif(upper(trim(new.filial)), '');
+  return new;
+end $$;
+
+create or replace function public.excluir_usuario(p_id uuid)
+returns void
+language plpgsql security definer set search_path = public, auth as $$
+declare alvo public.perfis;
+begin
+  if not public.eh_supervisor() then raise exception 'Só o supervisor exclui usuários.'; end if;
+  if p_id = auth.uid() then raise exception 'Você não pode excluir o seu próprio usuário.'; end if;
+  select * into alvo from public.perfis where id = p_id;
+  if not found then raise exception 'Usuário não encontrado.'; end if;
+  if alvo.cargo = 'CEO' then raise exception 'O usuário do CEO não pode ser excluído.'; end if;
+  if not public.eh_geral() and (alvo.papel <> 'operador' or alvo.filial is distinct from public.minha_filial()) then
+    raise exception 'Você só pode excluir operadores da sua filial.';
+  end if;
+  -- as solicitações do operador ficam, sem operador, com o nome dele anotado
+  update public.solicitacoes
+     set operador_id = null,
+         obs = concat_ws(' · ', nullif(obs, ''), 'Operador excluído: ' || alvo.nome)
+   where operador_id = p_id;
+  delete from auth.users where id = p_id;   -- o perfil sai junto (on delete cascade)
+end $$;
+revoke execute on function public.excluir_usuario(uuid) from public, anon;
+grant execute on function public.excluir_usuario(uuid) to authenticated;
+
+update public.perfis set cargo = 'CEO', nome = 'ANDERSON LUIZ' where usuario = 'anderson.santos';
 
 notify pgrst, 'reload schema';
