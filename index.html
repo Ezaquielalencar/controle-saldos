@@ -243,7 +243,7 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
   <div class="db">
     <label>Usuário (para entrar)<input id="nU" required autocomplete="off" autocapitalize="none" placeholder="Ex.: joao.silva" pattern="[A-Za-z0-9._-]{2,40}" title="Letras, números, ponto ou traço, sem espaço"></label>
     <label>Nome<input id="nN" required maxlength="60" placeholder="Ex.: JOÃO SILVA"></label>
-    <label>Senha provisória (mín. 8)<span class="row" style="gap:6px;flex-wrap:nowrap"><input id="nS" required minlength="8" autocomplete="off" style="flex:1"><button type="button" class="sm" id="nG">Gerar</button></span></label>
+    <label>Senha (padrão Mm@2026)<span class="row" style="gap:6px;flex-wrap:nowrap"><input id="nS" required minlength="6" autocomplete="off" style="flex:1"><button type="button" class="sm" id="nG">Gerar</button></span></label>
     <label class="geral-only">Papel<select id="nP"><option value="operador">Operador</option><option value="supervisor">Supervisor</option></select></label>
     <label class="geral-only">Filial<input id="nF2" list="lFil" placeholder="Supervisor sem filial = geral"></label>
     <p class="full note" id="nInfo" style="margin:0"></p>
@@ -253,14 +253,14 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
 
 <dialog id="dSen"><form id="sF">
   <div class="dh"><h2 id="sT">Nova senha</h2><button type="button" class="sm" id="sX">Fechar</button></div>
-  <div class="db"><label class="full">Nova senha (mín. 8)<span class="row" style="gap:6px;flex-wrap:nowrap"><input id="sN" required minlength="8" autocomplete="off" style="flex:1"><button type="button" class="sm" id="sG">Gerar</button></span></label>
+  <div class="db"><label class="full">Nova senha (padrão Mm@2026)<span class="row" style="gap:6px;flex-wrap:nowrap"><input id="sN" required minlength="6" autocomplete="off" style="flex:1"><button type="button" class="sm" id="sG">Gerar</button></span></label>
   <p class="full note" style="margin:0">Passe a senha nova para o operador. Ele pode trocar depois em “Trocar senha”.</p></div>
   <div class="df"><div class="msg err" id="sM"></div><button class="pri">Salvar senha</button></div>
 </form></dialog>
 
 <dialog id="dPwd"><form id="pF">
   <div class="dh"><h2>Trocar senha</h2><button type="button" class="sm" id="pX">Fechar</button></div>
-  <div class="db"><label class="full">Nova senha (mínimo 8 caracteres)<input type="password" id="pN" minlength="8" autocomplete="new-password" required></label></div>
+  <div class="db"><label class="full">Nova senha (mínimo 6 caracteres)<input type="password" id="pN" minlength="6" autocomplete="new-password" required></label></div>
   <div class="df"><div class="msg err" id="pM"></div><button class="pri">Salvar senha</button></div>
 </form></dialog>
 
@@ -420,16 +420,16 @@ $('#opsB').addEventListener('change',async e=>{
   const {error}=await sb.from('perfis').update({nome}).eq('id',i.dataset.nm);toast(error?'Não foi possível salvar o nome.':'Nome atualizado');load()});
 $('#opsB').addEventListener('click',async e=>{
   const pw=e.target.closest('[data-pw]');
-  if(pw){const p=perfis.find(x=>x.id===pw.dataset.pw);pwAlvo=p;$('#sT').textContent='Nova senha · '+p.usuario;$('#sN').value=gerarSenha();$('#sM').textContent='';$('#dSen').showModal();return}
+  if(pw){const p=perfis.find(x=>x.id===pw.dataset.pw);pwAlvo=p;$('#sT').textContent='Nova senha · '+p.usuario;$('#sN').value=SENHA_PADRAO;$('#sM').textContent='';$('#dSen').showModal();return}
   const b=e.target.closest('[data-tg]');if(!b)return;const p=perfis.find(x=>x.id===b.dataset.tg);
   const {error}=await sb.from('perfis').update({ativo:!p.ativo}).eq('id',p.id);toast(error?'Não foi possível alterar.':p.ativo?'Acesso bloqueado':'Acesso liberado');load()});
 
 /* Novo operador / nova senha */
-let pwAlvo=null;
+let pwAlvo=null;const SENHA_PADRAO='Mm@2026';
 const gerarSenha=()=>{const a='abcdefghjkmnpqrstuvwxyz',A='ABCDEFGHJKMNPQRSTUVWXYZ',n='23456789',r=new Uint32Array(8);crypto.getRandomValues(r);
   const all=a+A+n;let s=A[r[0]%A.length]+a[r[1]%a.length]+n[r[2]%n.length];for(let i=3;i<8;i++)s+=all[r[i]%all.length];return s};
 const copiar=t=>{try{navigator.clipboard.writeText(t)}catch(e){}};
-$('#bNovoOp').onclick=()=>{$('#nF').reset();$('#nS').value=gerarSenha();$('#nM').textContent='';
+$('#bNovoOp').onclick=()=>{$('#nF').reset();$('#nS').value=SENHA_PADRAO;$('#nM').textContent='';
   $('#nInfo').textContent=geral?'':`O usuário será criado como operador da filial ${me.filial||'(sem filial)'}.`;$('#dNovoOp').showModal()};
 $('#nX').onclick=()=>$('#dNovoOp').close();$('#nG').onclick=()=>$('#nS').value=gerarSenha();
 $('#nF').onsubmit=async e=>{e.preventDefault();const u=$('#nU').value.trim().toLowerCase(),sn=$('#nS').value;

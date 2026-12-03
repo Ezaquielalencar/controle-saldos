@@ -255,7 +255,7 @@ begin
   if not public.eh_supervisor() then raise exception 'Só o supervisor cria usuários.'; end if;
   p_email := lower(trim(p_email)); u := split_part(p_email, '@', 1);
   if u !~ '^[a-z0-9._-]{2,40}$' then raise exception 'Usuário inválido: use letras, números, ponto ou traço (sem espaço).'; end if;
-  if length(coalesce(p_senha,'')) < 8 then raise exception 'A senha precisa ter pelo menos 8 caracteres.'; end if;
+  if length(coalesce(p_senha,'')) < 6 then raise exception 'A senha precisa ter pelo menos 6 caracteres.'; end if;
   if exists (select 1 from auth.users where lower(email) = p_email) then raise exception 'Esse usuário já existe.'; end if;
   if public.eh_geral() then
     pp := case when p_papel = 'supervisor' then 'supervisor' else 'operador' end;
@@ -286,7 +286,7 @@ language plpgsql security definer set search_path = public, extensions, auth as 
 declare alvo public.perfis;
 begin
   if not public.eh_supervisor() then raise exception 'Só o supervisor redefine senha.'; end if;
-  if length(coalesce(p_senha,'')) < 8 then raise exception 'A senha precisa ter pelo menos 8 caracteres.'; end if;
+  if length(coalesce(p_senha,'')) < 6 then raise exception 'A senha precisa ter pelo menos 6 caracteres.'; end if;
   select * into alvo from public.perfis where id = p_id;
   if not found then raise exception 'Usuário não encontrado.'; end if;
   -- supervisor de filial só redefine operador da própria filial

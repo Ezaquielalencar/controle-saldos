@@ -29,7 +29,7 @@ Este repositório tem só o código da página. **Nenhum dado de cliente fica aq
 
 ## Como criar um usuário (operador ou supervisor)
 
-**Pelo site (mais fácil):** na seção *Operadores*, clique em **+ Novo operador**, preencha usuário, nome e senha (ou clique em *Gerar*) e em *Criar usuário*. O usuário e a senha ficam copiados para você colar no WhatsApp. Se o operador esquecer a senha, use **Nova senha** na linha dele. Supervisor de filial só cria e redefine operadores da própria filial.
+**Pelo site (mais fácil):** na seção *Operadores*, clique em **+ Novo operador**, preencha usuário e nome (a senha padrão Mm@2026 já vem preenchida) e em *Criar usuário*. O usuário e a senha ficam copiados para você colar no WhatsApp. Se o operador esquecer a senha, use **Nova senha** na linha dele. Supervisor de filial só cria e redefine operadores da própria filial.
 
 **Pelo painel do Supabase (alternativa):**
 
