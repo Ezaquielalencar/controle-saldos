@@ -29,6 +29,10 @@ Este repositório tem só o código da página. **Nenhum dado de cliente fica aq
 
 ## Como criar um usuário (operador ou supervisor)
 
+**Pelo site (mais fácil):** na seção *Operadores*, clique em **+ Novo operador**, preencha usuário, nome e senha (ou clique em *Gerar*) e em *Criar usuário*. O usuário e a senha ficam copiados para você colar no WhatsApp. Se o operador esquecer a senha, use **Nova senha** na linha dele. Supervisor de filial só cria e redefine operadores da própria filial.
+
+**Pelo painel do Supabase (alternativa):**
+
 1. No Supabase, abra *Authentication > Users > Add user > Create new user*.
 2. Em **Email**, escreva o usuário seguido de `@saldos.app` (ex.: `joao@saldos.app`). O operador vai entrar só com `joao`.
 3. Crie uma senha provisória, marque **Auto Confirm User** e clique em *Create user*.

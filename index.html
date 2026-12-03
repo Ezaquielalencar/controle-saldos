@@ -175,7 +175,7 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
 </div></section>
 
 <section class="band sup-only" style="padding-top:0"><div class="wrap">
-  <div class="head"><h2>Operadores</h2><span class="note">Novos usuários são criados no painel do Supabase (veja o guia). Aqui você ajusta o nome e bloqueia o acesso.</span></div>
+  <div class="head"><h2>Operadores</h2><div class="row"><span class="note">Crie usuários, ajuste nome e filial, redefina senha e bloqueie o acesso.</span><button class="pri sm" id="bNovoOp" type="button">+ Novo operador</button></div></div>
   <div class="scroll"><table class="stack opsT"><thead><tr><th>Usuário</th><th>Nome</th><th>Filial</th><th>Papel</th><th>Acesso</th><th></th></tr></thead><tbody id="opsB"></tbody></table></div>
 </div></section>
 </div>
@@ -237,6 +237,26 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
   </div>
   <div class="df"><div class="msg err" id="xMsg"></div><div class="row"><button type="button" id="xC">Cancelar</button><button class="pri" id="xGo" type="button">Excluir</button></div></div>
 </div></dialog>
+
+<dialog id="dNovoOp"><form id="nF">
+  <div class="dh"><h2>Novo operador</h2><button type="button" class="sm" id="nX">Fechar</button></div>
+  <div class="db">
+    <label>Usuário (para entrar)<input id="nU" required autocomplete="off" autocapitalize="none" placeholder="Ex.: joao.silva" pattern="[A-Za-z0-9._-]{2,40}" title="Letras, números, ponto ou traço, sem espaço"></label>
+    <label>Nome<input id="nN" required maxlength="60" placeholder="Ex.: JOÃO SILVA"></label>
+    <label>Senha provisória (mín. 8)<span class="row" style="gap:6px;flex-wrap:nowrap"><input id="nS" required minlength="8" autocomplete="off" style="flex:1"><button type="button" class="sm" id="nG">Gerar</button></span></label>
+    <label class="geral-only">Papel<select id="nP"><option value="operador">Operador</option><option value="supervisor">Supervisor</option></select></label>
+    <label class="geral-only">Filial<input id="nF2" list="lFil" placeholder="Supervisor sem filial = geral"></label>
+    <p class="full note" id="nInfo" style="margin:0"></p>
+  </div>
+  <div class="df"><div class="msg err" id="nM"></div><button class="pri">Criar usuário</button></div>
+</form></dialog>
+
+<dialog id="dSen"><form id="sF">
+  <div class="dh"><h2 id="sT">Nova senha</h2><button type="button" class="sm" id="sX">Fechar</button></div>
+  <div class="db"><label class="full">Nova senha (mín. 8)<span class="row" style="gap:6px;flex-wrap:nowrap"><input id="sN" required minlength="8" autocomplete="off" style="flex:1"><button type="button" class="sm" id="sG">Gerar</button></span></label>
+  <p class="full note" style="margin:0">Passe a senha nova para o operador. Ele pode trocar depois em “Trocar senha”.</p></div>
+  <div class="df"><div class="msg err" id="sM"></div><button class="pri">Salvar senha</button></div>
+</form></dialog>
 
 <dialog id="dPwd"><form id="pF">
   <div class="dh"><h2>Trocar senha</h2><button type="button" class="sm" id="pX">Fechar</button></div>
@@ -368,7 +388,7 @@ function render(){
     $('#opsB').innerHTML=perfis.map(p=>`<tr><td>${esc(p.usuario)}</td><td><input data-nm="${esc(p.id)}" value="${esc(p.nome)}" maxlength="60"></td>
       <td>${geral&&p.id!==me.id?`<input data-fi="${esc(p.id)}" value="${esc(p.filial||'')}" list="lFil" placeholder="${p.papel==='supervisor'?'Vazio = geral':'Sem filial'}" maxlength="40">`:(p.id===me.id&&geral?'<span class="note">Geral (todas)</span>':esc(p.filial||''))}</td>
       <td>${geral&&p.id!==me.id?`<select data-pp="${esc(p.id)}"><option value="operador"${p.papel==='operador'?' selected':''}>Operador</option><option value="supervisor"${p.papel==='supervisor'?' selected':''}>Supervisor</option></select>`:(p.papel==='supervisor'?(p.filial?'Supervisor':'Supervisor geral'):'Operador')}</td><td>${p.ativo?'Liberado':'<strong style="color:var(--cor)">Bloqueado</strong>'}</td>
-      <td>${p.id===me.id?'':`<button class="sm" data-tg="${esc(p.id)}" type="button">${p.ativo?'Bloquear':'Liberar'}</button>`}</td></tr>`).join('');
+      <td class="nw">${p.id===me.id?'':`${geral||p.papel==='operador'?`<button class="sm" data-pw="${esc(p.id)}" type="button">Nova senha</button> `:''}<button class="sm" data-tg="${esc(p.id)}" type="button">${p.ativo?'Bloquear':'Liberar'}</button>`}</td></tr>`).join('');
   }
   $('#tt').textContent=`Solicitações (${f.length})`;
   for(const id of [...sel])if(!f.some(r=>r.id===id))sel.delete(id);
@@ -398,8 +418,30 @@ $('#opsB').addEventListener('change',async e=>{
     const {error}=await sb.from('perfis').update(upd).eq('id',(fi||pp).dataset[fi?'fi':'pp']);toast(error?'Não foi possível salvar.':fi?'Filial atualizada':'Papel atualizado');load();return}
   const i=e.target.closest('[data-nm]');if(!i)return;const nome=i.value.trim().toUpperCase();if(!nome)return;
   const {error}=await sb.from('perfis').update({nome}).eq('id',i.dataset.nm);toast(error?'Não foi possível salvar o nome.':'Nome atualizado');load()});
-$('#opsB').addEventListener('click',async e=>{const b=e.target.closest('[data-tg]');if(!b)return;const p=perfis.find(x=>x.id===b.dataset.tg);
+$('#opsB').addEventListener('click',async e=>{
+  const pw=e.target.closest('[data-pw]');
+  if(pw){const p=perfis.find(x=>x.id===pw.dataset.pw);pwAlvo=p;$('#sT').textContent='Nova senha · '+p.usuario;$('#sN').value=gerarSenha();$('#sM').textContent='';$('#dSen').showModal();return}
+  const b=e.target.closest('[data-tg]');if(!b)return;const p=perfis.find(x=>x.id===b.dataset.tg);
   const {error}=await sb.from('perfis').update({ativo:!p.ativo}).eq('id',p.id);toast(error?'Não foi possível alterar.':p.ativo?'Acesso bloqueado':'Acesso liberado');load()});
+
+/* Novo operador / nova senha */
+let pwAlvo=null;
+const gerarSenha=()=>{const a='abcdefghjkmnpqrstuvwxyz',A='ABCDEFGHJKMNPQRSTUVWXYZ',n='23456789',r=new Uint32Array(8);crypto.getRandomValues(r);
+  const all=a+A+n;let s=A[r[0]%A.length]+a[r[1]%a.length]+n[r[2]%n.length];for(let i=3;i<8;i++)s+=all[r[i]%all.length];return s};
+const copiar=t=>{try{navigator.clipboard.writeText(t)}catch(e){}};
+$('#bNovoOp').onclick=()=>{$('#nF').reset();$('#nS').value=gerarSenha();$('#nM').textContent='';
+  $('#nInfo').textContent=geral?'':`O usuário será criado como operador da filial ${me.filial||'(sem filial)'}.`;$('#dNovoOp').showModal()};
+$('#nX').onclick=()=>$('#dNovoOp').close();$('#nG').onclick=()=>$('#nS').value=gerarSenha();
+$('#nF').onsubmit=async e=>{e.preventDefault();const u=$('#nU').value.trim().toLowerCase(),sn=$('#nS').value;
+  const {error}=await sb.rpc('criar_usuario',{p_email:toEmail(u),p_nome:$('#nN').value,p_senha:sn,p_papel:geral?$('#nP').value:'operador',p_filial:geral?$('#nF2').value:null});
+  if(error){$('#nM').textContent=error.message;return}
+  $('#dNovoOp').close();copiar(`Usuário: ${u}\nSenha: ${sn}\nSite: ${location.href.split('#')[0]}`);
+  toast(`Usuário ${u} criado. Usuário e senha copiados para enviar.`);load()};
+$('#sX').onclick=()=>$('#dSen').close();$('#sG').onclick=()=>$('#sN').value=gerarSenha();
+$('#sF').onsubmit=async e=>{e.preventDefault();const sn=$('#sN').value;
+  const {error}=await sb.rpc('redefinir_senha',{p_id:pwAlvo.id,p_senha:sn});
+  if(error){$('#sM').textContent=error.message;return}
+  $('#dSen').close();copiar(`Usuário: ${pwAlvo.usuario}\nSenha: ${sn}`);toast(`Senha de ${pwAlvo.usuario} alterada e copiada.`)};
 
 /* Formulário */
 const F=$('#frm');const FIELDS=['nome','cpf','filial','convenio','produto','banco','data_solicitacao','status','data_retorno','protocolo','obs'];

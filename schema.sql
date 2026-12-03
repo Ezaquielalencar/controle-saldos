@@ -231,3 +231,72 @@ revoke execute on function public.eh_supervisor(), public.eh_ativo(), public.eh_
 do $$ begin
   alter publication supabase_realtime add table public.solicitacoes;
 exception when others then null; end $$;
+
+-- 6. Criar operador e redefinir senha pelo site (só supervisor) -------------
+create extension if not exists pgcrypto with schema extensions;
+
+-- Libera o ajuste de papel/filial quando é o próprio criar_usuario que está gravando.
+create or replace function public.proteger_perfil() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(current_setting('app.criando_usuario', true), '') <> '1'
+     and auth.uid() is not null and (not public.eh_geral() or new.id = auth.uid()) then
+    new.papel := old.papel; new.filial := old.filial;
+  end if;
+  new.filial := nullif(upper(trim(new.filial)), '');
+  return new;
+end $$;
+
+create or replace function public.criar_usuario(p_email text, p_nome text, p_senha text, p_papel text default 'operador', p_filial text default null)
+returns uuid
+language plpgsql security definer set search_path = public, extensions, auth as $$
+declare uid uuid := gen_random_uuid(); u text; f text; pp text;
+begin
+  if not public.eh_supervisor() then raise exception 'Só o supervisor cria usuários.'; end if;
+  p_email := lower(trim(p_email)); u := split_part(p_email, '@', 1);
+  if u !~ '^[a-z0-9._-]{2,40}$' then raise exception 'Usuário inválido: use letras, números, ponto ou traço (sem espaço).'; end if;
+  if length(coalesce(p_senha,'')) < 8 then raise exception 'A senha precisa ter pelo menos 8 caracteres.'; end if;
+  if exists (select 1 from auth.users where lower(email) = p_email) then raise exception 'Esse usuário já existe.'; end if;
+  if public.eh_geral() then
+    pp := case when p_papel = 'supervisor' then 'supervisor' else 'operador' end;
+    f := nullif(upper(trim(p_filial)), '');
+  else  -- supervisor de filial: só cria operador da própria filial
+    pp := 'operador'; f := public.minha_filial();
+  end if;
+
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change)
+  values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', p_email,
+    crypt(p_senha, gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '');
+  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), uid, uid::text, jsonb_build_object('sub', uid::text, 'email', p_email, 'email_verified', true),
+    'email', now(), now(), now());
+
+  perform set_config('app.criando_usuario', '1', true);
+  update public.perfis set nome = coalesce(nullif(upper(trim(p_nome)), ''), upper(u)), papel = pp, filial = f where id = uid;
+  perform set_config('app.criando_usuario', '', true);
+  return uid;
+end $$;
+
+create or replace function public.redefinir_senha(p_id uuid, p_senha text)
+returns void
+language plpgsql security definer set search_path = public, extensions, auth as $$
+declare alvo public.perfis;
+begin
+  if not public.eh_supervisor() then raise exception 'Só o supervisor redefine senha.'; end if;
+  if length(coalesce(p_senha,'')) < 8 then raise exception 'A senha precisa ter pelo menos 8 caracteres.'; end if;
+  select * into alvo from public.perfis where id = p_id;
+  if not found then raise exception 'Usuário não encontrado.'; end if;
+  -- supervisor de filial só redefine operador da própria filial
+  if not public.eh_geral() and (alvo.papel <> 'operador' or alvo.filial is distinct from public.minha_filial()) then
+    raise exception 'Você só pode redefinir a senha de operadores da sua filial.';
+  end if;
+  update auth.users set encrypted_password = crypt(p_senha, gen_salt('bf')), updated_at = now() where id = p_id;
+end $$;
+
+revoke execute on function public.criar_usuario(text,text,text,text,text), public.redefinir_senha(uuid,text) from public, anon;
+grant execute on function public.criar_usuario(text,text,text,text,text), public.redefinir_senha(uuid,text) to authenticated;
+
+notify pgrst, 'reload schema';
