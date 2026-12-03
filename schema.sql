@@ -54,7 +54,9 @@ $$;
 create or replace function public.proteger_perfil() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if not public.eh_geral() then
+  -- pelo painel do Supabase (sem login do site) pode tudo; no site, só o geral muda,
+  -- e nunca a própria filial/papel (para não perder o acesso geral sem querer)
+  if auth.uid() is not null and (not public.eh_geral() or new.id = auth.uid()) then
     new.papel := old.papel; new.filial := old.filial;
   end if;
   new.filial := nullif(upper(trim(new.filial)), '');

@@ -366,7 +366,7 @@ function render(){
       <span class="bar" style="width:${o.n?Math.max(8,o.n/max*100):0}%">${ST.filter(s=>o.s[s]).map(s=>`<i class="s-${s}" style="width:${o.s[s]/o.n*100}%" title="${s}: ${o.s[s]}"></i>`).join('')}</span>
       <span class="n"><strong>${o.n}</strong> · ${o.s.Solicitado||0} aguardando${o.v?' · '+esc(money(o.v)):''}</span></button>`).join(''):'<p class="note">Nenhum operador cadastrado ainda.</p>';
     $('#opsB').innerHTML=perfis.map(p=>`<tr><td>${esc(p.usuario)}</td><td><input data-nm="${esc(p.id)}" value="${esc(p.nome)}" maxlength="60"></td>
-      <td>${geral?`<input data-fi="${esc(p.id)}" value="${esc(p.filial||'')}" list="lFil" placeholder="${p.papel==='supervisor'?'Vazio = geral':'Sem filial'}" maxlength="40">`:esc(p.filial||'')}</td>
+      <td>${geral&&p.id!==me.id?`<input data-fi="${esc(p.id)}" value="${esc(p.filial||'')}" list="lFil" placeholder="${p.papel==='supervisor'?'Vazio = geral':'Sem filial'}" maxlength="40">`:(p.id===me.id&&geral?'<span class="note">Geral (todas)</span>':esc(p.filial||''))}</td>
       <td>${geral&&p.id!==me.id?`<select data-pp="${esc(p.id)}"><option value="operador"${p.papel==='operador'?' selected':''}>Operador</option><option value="supervisor"${p.papel==='supervisor'?' selected':''}>Supervisor</option></select>`:(p.papel==='supervisor'?(p.filial?'Supervisor':'Supervisor geral'):'Operador')}</td><td>${p.ativo?'Liberado':'<strong style="color:var(--cor)">Bloqueado</strong>'}</td>
       <td>${p.id===me.id?'':`<button class="sm" data-tg="${esc(p.id)}" type="button">${p.ativo?'Bloquear':'Liberar'}</button>`}</td></tr>`).join('');
   }
