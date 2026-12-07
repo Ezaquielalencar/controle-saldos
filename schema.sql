@@ -82,7 +82,7 @@ create table if not exists public.solicitacoes (
   banco            text,
   data_solicitacao date not null default current_date,
   status           text not null default 'Solicitado'
-                   check (status in ('Solicitado','Recebido','Pago','Recusado','Cancelado')),
+                   check (status in ('Solicitado','Recebido','Inserido','Pago','Recusado','Cancelado')),
   data_retorno     date,
   valor            numeric(14,2),
   protocolo        text,
@@ -349,3 +349,8 @@ grant execute on function public.excluir_usuario(uuid) to authenticated;
 update public.perfis set cargo = 'CEO', nome = 'ANDERSON LUIZ' where usuario = 'anderson.santos';
 
 notify pgrst, 'reload schema';
+
+-- Migração: status 'Inserido' (rodar uma vez em bancos já criados)
+-- alter table public.solicitacoes drop constraint if exists solicitacoes_status_check;
+-- alter table public.solicitacoes add constraint solicitacoes_status_check
+--   check (status in ('Solicitado','Recebido','Inserido','Pago','Recusado','Cancelado'));

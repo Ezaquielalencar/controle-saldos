@@ -48,7 +48,7 @@ button.sm{min-height:36px;padding:4px 10px;font-size:14px}
 .op .n{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:14px;color:var(--mut)}
 .op .n strong{color:var(--ink);font-size:16px}
 .leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:6px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
-.s-Solicitado{background:#d9a400}.s-Recebido{background:#2f80c0}.s-Pago{background:#1f9a5b}.s-Recusado{background:var(--cor)}.s-Cancelado{background:#8a9894}
+.s-Solicitado{background:#d9a400}.s-Recebido{background:#2f80c0}.s-Inserido{background:#7b4fc9}.s-Pago{background:#1f9a5b}.s-Recusado{background:var(--cor)}.s-Cancelado{background:#8a9894}
 .head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:end;margin-bottom:12px}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -222,7 +222,7 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
     <p class="full" id="rInfo" style="margin:0"></p>
     <label>Data do retorno (saldo “hoje”)<input type="date" id="rDt"></label>
     <label>Vencimento à frente<input type="date" id="rVc"></label>
-    <label>Status depois de importar<select id="rSt"><option>Recebido</option><option>Pago</option><option>Solicitado</option></select></label>
+    <label>Status depois de importar<select id="rSt"><option>Recebido</option><option>Inserido</option><option>Pago</option><option>Solicitado</option></select></label>
     <div class="full scroll" style="max-height:46vh;overflow:auto"><table class="ret" id="rTb"></table></div>
     <div class="full" id="rFora"></div>
   </div>
@@ -280,7 +280,7 @@ button.del{color:light-dark(#b23a26,#ff8d7a);border-color:light-dark(#f3c2b8,#5a
 <script src="saldos-lib.js"></script>
 <script>
 (()=>{
-const ST=['Solicitado','Recebido','Pago','Recusado','Cancelado'];
+const ST=['Solicitado','Recebido','Inserido','Pago','Recusado','Cancelado'];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -380,7 +380,7 @@ function render(){
   $('#kpis').innerHTML=`<div class="kpi"><b>${f.length}</b><span>Solicitações no filtro</span></div>
    <div class="kpi"><b>${cnt('Solicitado')}</b><span>Aguardando retorno</span></div>
    <div class="kpi${late?' warn':''}"><b>${late}</b><span>Aguardando há mais de 5 dias</span></div>
-   <div class="kpi"><b>${cnt('Recebido')+cnt('Pago')}</b><span>Saldos recebidos ou pagos</span></div>`;
+   <div class="kpi"><b>${cnt('Recebido')+cnt('Inserido')+cnt('Pago')}</b><span>Saldos recebidos, inseridos ou pagos</span></div>`;
   $('#kpis2').innerHTML=`<div class="kpi mf"><b>${M(T.MF.hoje)}</b><span>M FÁCIL · saldo hoje</span><small>No vencimento: ${M(T.MF.futuro)}</small></div>
    <div class="kpi bn"><b>${M(T.BN.hoje)}</b><span>BENEFÍCIO · saldo hoje</span><small>No vencimento: ${M(T.BN.futuro)}</small></div>
    ${T.OU.hoje||T.OU.futuro?`<div class="kpi"><b>${M(T.OU.hoje)}</b><span>Outros cartões · saldo hoje</span><small>No vencimento: ${M(T.OU.futuro)}</small></div>`:''}
